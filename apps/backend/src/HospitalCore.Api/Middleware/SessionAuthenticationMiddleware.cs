@@ -1,150 +1,76 @@
 using System.Security.Claims;
-using System.Text.Encodings.Web;
-using HospitalCore.Api.Endpoints;
 using HospitalCore.Application.Common.Interfaces.Security;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 
 namespace HospitalCore.Api.Middleware;
 
-public static class SessionCookieDefaults
-{
-    public const string AuthenticationScheme = "SessionCookie";
-}
-
 public class SessionAuthenticationMiddleware
 {
+    private const string CookieName = "__Host-HospitalSession";
+    private const string FallbackCookieName = "HospitalSession";
     private readonly RequestDelegate _next;
     private readonly ILogger<SessionAuthenticationMiddleware> _logger;
 
-    public SessionAuthenticationMiddleware(
-        RequestDelegate next,
-        ILogger<SessionAuthenticationMiddleware> logger)
+    public SessionAuthenticationMiddleware(RequestDelegate _next, ILogger<SessionAuthenticationMiddleware> logger)
     {
-        _next = next;
+        this._next = _next;
         _logger = logger;
     }
 
-    public async Task InvokeAsync(
-        HttpContext context,
-        ISessionManager sessionManager,
-        IActiveStatusChecker activeStatusChecker)
+    public async Task InvokeAsync(HttpContext context, ISessionManager sessionManager)
     {
-        if (context.Request.Cookies.TryGetValue(AuthEndpoints.SessionCookieName, out var sessionId) &&
-            !string.IsNullOrWhiteSpace(sessionId))
+        // Extract session cookie (check both __Host- prefixed and standard fallback for HTTP dev)
+        string? sessionId = null;
+        if (context.Request.Cookies.TryGetValue(CookieName, out var cookieVal))
+        {
+            sessionId = cookieVal;
+        }
+        else if (context.Request.Cookies.TryGetValue(FallbackCookieName, out var fallbackVal))
+        {
+            sessionId = fallbackVal;
+        }
+
+        if (!string.IsNullOrWhiteSpace(sessionId))
         {
             var session = await sessionManager.GetSessionAsync(sessionId, context.RequestAborted);
             if (session != null)
             {
-                if (session.ExpiresAt <= DateTimeOffset.UtcNow)
+                var claims = new List<Claim>
                 {
-                    await EvictSessionAsync(context, sessionManager, sessionId);
-                }
-                else if (!await activeStatusChecker.IsUserAndHospitalActiveAsync(
-                             session.UserId,
-                             session.HospitalId,
-                             context.RequestAborted))
+                    new(ClaimTypes.NameIdentifier, session.UserId.ToString()),
+                    new(ClaimTypes.Name, session.FullName),
+                    new(ClaimTypes.Role, session.Role),
+                    new("cccd", session.Cccd),
+                    new("hospital_id", session.HospitalId.ToString()),
+                    new("ma_cskcb", session.MaCskcb),
+                    new("session_id", session.SessionId)
+                };
+
+                if (!string.IsNullOrWhiteSpace(session.MaCchn))
                 {
-                    _logger.LogInformation(
-                        "Evicting session '{SessionId}' because user '{UserId}' or hospital '{HospitalId}' is inactive.",
-                        sessionId,
-                        session.UserId,
-                        session.HospitalId);
-                    await EvictSessionAsync(context, sessionManager, sessionId);
+                    claims.Add(new Claim("ma_cchn", session.MaCchn));
                 }
-                else
+                if (!string.IsNullOrWhiteSpace(session.MaChucDanh))
                 {
-                    context.User = BuildPrincipal(session);
+                    claims.Add(new Claim("ma_chuc_danh", session.MaChucDanh));
                 }
+                if (!string.IsNullOrWhiteSpace(session.TenChucDanh))
+                {
+                    claims.Add(new Claim("ten_chuc_danh", session.TenChucDanh));
+                }
+                if (!string.IsNullOrWhiteSpace(session.PhamViHoatDong))
+                {
+                    claims.Add(new Claim("pham_vi_hoat_dong", session.PhamViHoatDong));
+                }
+
+                var identity = new ClaimsIdentity(claims, "HospitalSessionCookie");
+                context.User = new ClaimsPrincipal(identity);
+
+                _logger.LogDebug("Authenticated user '{UserId}' from session cookie '{SessionId}'",
+                    session.UserId, sessionId);
             }
         }
 
         await _next(context);
     }
-
-    private static async Task EvictSessionAsync(
-        HttpContext context,
-        ISessionManager sessionManager,
-        string sessionId)
-    {
-        await sessionManager.RemoveSessionAsync(sessionId, context.RequestAborted);
-        context.Response.Cookies.Delete(AuthEndpoints.SessionCookieName, new CookieOptions
-        {
-            Path = "/",
-            SameSite = SameSiteMode.Lax,
-            Secure = context.Request.IsHttps
-        });
-    }
-
-    private static ClaimsPrincipal BuildPrincipal(UserSession session)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, session.UserId.ToString()),
-            new("cccd", session.Cccd),
-            new(ClaimTypes.Name, session.FullName),
-            new(ClaimTypes.Role, session.Role),
-            new("hospital_id", session.HospitalId.ToString()),
-            new("ma_cskcb", session.MaCskcb),
-            new("hospital_name", session.HospitalName)
-        };
-
-        if (!string.IsNullOrWhiteSpace(session.MaCchn))
-        {
-            claims.Add(new Claim("ma_cchn", session.MaCchn));
-        }
-
-        var identity = new ClaimsIdentity(claims, SessionCookieDefaults.AuthenticationScheme);
-        return new ClaimsPrincipal(identity);
-    }
 }
 
-public class SessionCookieAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-{
-    public SessionCookieAuthenticationHandler(
-        IOptionsMonitor<AuthenticationSchemeOptions> options,
-        ILoggerFactory logger,
-        UrlEncoder encoder)
-        : base(options, logger, encoder)
-    {
-    }
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (Context.User.Identity?.IsAuthenticated == true)
-        {
-            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(Context.User, Scheme.Name)));
-        }
-
-        return Task.FromResult(AuthenticateResult.NoResult());
-    }
-
-    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
-    {
-        Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.ContentType = "application/problem+json";
-        var problem = new ProblemDetails
-        {
-            Status = StatusCodes.Status401Unauthorized,
-            Title = "Unauthorized",
-            Detail = "Authentication is required to access this resource."
-        };
-        problem.Extensions["code"] = "UNAUTHORIZED";
-        await Response.WriteAsJsonAsync(problem);
-    }
-
-    protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
-    {
-        Response.StatusCode = StatusCodes.Status403Forbidden;
-        Response.ContentType = "application/problem+json";
-        var problem = new ProblemDetails
-        {
-            Status = StatusCodes.Status403Forbidden,
-            Title = "Forbidden",
-            Detail = "You do not have permission to perform this action."
-        };
-        problem.Extensions["code"] = "FORBIDDEN";
-        await Response.WriteAsJsonAsync(problem);
-    }
-}

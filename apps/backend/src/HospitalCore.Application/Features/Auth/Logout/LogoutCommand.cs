@@ -8,29 +8,20 @@ public record LogoutCommand(string SessionId) : IRequest<bool>;
 public class LogoutCommandHandler : IRequestHandler<LogoutCommand, bool>
 {
     private readonly ISessionManager _sessionManager;
-    private readonly IAuditService _auditService;
 
-    public LogoutCommandHandler(ISessionManager sessionManager, IAuditService auditService)
+    public LogoutCommandHandler(ISessionManager sessionManager)
     {
         _sessionManager = sessionManager;
-        _auditService = auditService;
     }
 
     public async Task<bool> Handle(LogoutCommand request, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.SessionId))
         {
-            var existing = await _sessionManager.GetSessionAsync(request.SessionId, cancellationToken);
             await _sessionManager.RemoveSessionAsync(request.SessionId, cancellationToken);
-            await _auditService.RecordAsync(
-                existing?.UserId,
-                "LOGOUT",
-                "UserSession",
-                request.SessionId,
-                new { maCskcb = existing?.MaCskcb },
-                cancellationToken);
         }
 
         return true;
     }
 }
+

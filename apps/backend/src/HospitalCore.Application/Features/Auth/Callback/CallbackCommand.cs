@@ -3,18 +3,14 @@ using HospitalCore.Application.Common.Interfaces.External;
 using HospitalCore.Application.Common.Interfaces.Repositories;
 using HospitalCore.Application.Common.Interfaces.Security;
 using HospitalCore.Application.Common.Mediator;
+using HospitalCore.Application.Features.Hospitals;
 using HospitalCore.Domain.Entities;
 using HospitalCore.Domain.Enums;
-using HospitalCore.Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalCore.Application.Features.Auth.Callback;
 
-public record CallbackCommand(
-    string Code,
-    string? State,
-    string? BindingToken = null,
-    string? RedirectUri = null) : IRequest<SessionResultDto>;
+public record CallbackCommand(string Code, string? State, string? RedirectUri = null) : IRequest<SessionResultDto>;
 
 public record SessionResultDto(
     string SessionId,
@@ -23,8 +19,11 @@ public record SessionResultDto(
     string Role,
     string MaCskcb,
     string HospitalName,
+    bool HospitalIsActive,
     string? MaCchn,
-    string ReturnUrl = "/");
+    string? MaChucDanh,
+    string? TenChucDanh,
+    string? PhamViHoatDong);
 
 public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionResultDto>
 {
@@ -32,9 +31,7 @@ public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionRe
     private readonly IMockGovCitizenClient _mockGovClient;
     private readonly IHospitalRepository _hospitalRepository;
     private readonly IUserRepository _userRepository;
-    private readonly IOidcTransactionStore _transactionStore;
     private readonly ISessionManager _sessionManager;
-    private readonly IAuditService _auditService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<CallbackCommandHandler> _logger;
 
@@ -43,9 +40,7 @@ public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionRe
         IMockGovCitizenClient mockGovClient,
         IHospitalRepository hospitalRepository,
         IUserRepository userRepository,
-        IOidcTransactionStore transactionStore,
         ISessionManager sessionManager,
-        IAuditService auditService,
         IUnitOfWork unitOfWork,
         ILogger<CallbackCommandHandler> logger)
     {
@@ -53,9 +48,7 @@ public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionRe
         _mockGovClient = mockGovClient;
         _hospitalRepository = hospitalRepository;
         _userRepository = userRepository;
-        _transactionStore = transactionStore;
         _sessionManager = sessionManager;
-        _auditService = auditService;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -67,168 +60,159 @@ public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionRe
             throw new ApplicationValidationException("Code", "Authorization code must be provided.");
         }
 
+        // 1. Verify OAuth state & consume one-time PKCE code_verifier
         if (string.IsNullOrWhiteSpace(request.State))
         {
-            await RecordDenialAsync(null, "INVALID_OIDC_STATE", "Missing OIDC state.", "unknown", cancellationToken);
-            throw new PermissionDeniedException("Invalid or missing OIDC state parameter.", "INVALID_OIDC_STATE");
+            throw new ApplicationValidationException("State", "Thiếu tham số state OAuth.");
         }
 
-        var transaction = await _transactionStore.ConsumeAsync(request.State, request.BindingToken, cancellationToken);
-        if (transaction == null)
+        var codeVerifier = await _sessionManager.ConsumePkceVerifierAsync(request.State, cancellationToken);
+        if (string.IsNullOrWhiteSpace(codeVerifier))
         {
-            await RecordDenialAsync(null, "INVALID_OIDC_STATE", "Invalid, expired, or mismatched OIDC state.", request.State, cancellationToken);
-            throw new PermissionDeniedException("Invalid, expired, or mismatched OIDC login session.", "INVALID_OIDC_STATE");
+            throw new ApplicationValidationException(
+                "State",
+                "Phiên đăng nhập VNeID không hợp lệ hoặc đã hết hạn (PKCE code_verifier không tồn tại). Vui lòng thử đăng nhập lại.");
         }
 
-        VneidTokenResponse tokenResponse;
-        VneidClaimsDto claims;
-        try
-        {
-            tokenResponse = await _vneidAuthClient.ExchangeCodeAsync(
-                request.Code,
-                transaction.RedirectUri,
-                transaction.CodeVerifier,
-                cancellationToken);
+        // 2. Back-channel exchange with Mock VNeID OIDC endpoint using frontend callback URI + PKCE verifier
+        var redirectUri = string.IsNullOrWhiteSpace(request.RedirectUri)
+            ? "http://localhost:3000/auth/callback"
+            : request.RedirectUri;
 
-            claims = await _vneidAuthClient.ValidateIdTokenAsync(
-                tokenResponse.IdToken ?? string.Empty,
-                transaction.Nonce,
-                cancellationToken);
-        }
-        catch (PermissionDeniedException ex)
-        {
-            await RecordDenialAsync(null, ex.Code, ex.Message, request.State, cancellationToken);
-            throw;
-        }
+        _logger.LogInformation("Exchanging OAuth code with Mock VNeID using redirectUri='{RedirectUri}'", redirectUri);
 
+        var tokenResponse = await _vneidAuthClient.ExchangeCodeAsync(
+            request.Code,
+            redirectUri,
+            codeVerifier,
+            cancellationToken);
+
+        // 2. Parse token claims
+        var claims = _vneidAuthClient.ParseTokenClaims(tokenResponse.AccessToken);
+
+        // 3. Strict CCHN Gating: Only licensed practitioners are allowed
         if (string.IsNullOrWhiteSpace(claims.Cchn))
         {
-            _logger.LogWarning("Denying login for CCCD '{Cccd}': citizen has no CCHN", claims.Cccd);
-            await RecordDenialAsync(null, "NO_CCHN_PERMISSION", "Citizen has no CCHN.", claims.Cccd, cancellationToken);
+            _logger.LogWarning("Denying login for CCCD '{Cccd}': Citizen does not possess a valid CCHN", claims.Cccd);
             throw new PermissionDeniedException(
-                "Citizen does not hold an active CCHN.",
+                "Tài khoản công dân không có Chứng chỉ hành nghề y tế (CCHN). Cổng thông tin lâm sàng chỉ dành riêng cho bác sĩ và chuyên gia y tế được cấp phép.",
                 "NO_CCHN_PERMISSION");
         }
 
-        var practitioner = await _mockGovClient.GetPractitionerByCchnAsync(claims.Cchn, cancellationToken);
-        if (practitioner == null || !practitioner.TrangThai.Equals("Active", StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.LogWarning("Denying login for CCHN '{Cchn}': practitioner is missing or inactive in BYT", claims.Cchn);
-            await RecordDenialAsync(null, "PRACTITIONER_SUSPENDED", "Practitioner CCHN is inactive in BYT.", claims.Cchn, cancellationToken);
-            throw new PermissionDeniedException(
-                "Practitioner CCHN is suspended or not active in the Ministry of Health registry.",
-                "PRACTITIONER_SUSPENDED");
-        }
-
-        var facilityCode = !string.IsNullOrWhiteSpace(practitioner.MaCskcbCongTac)
-            ? practitioner.MaCskcbCongTac.Trim()
-            : claims.FacilityId?.Trim() ?? string.Empty;
+        // Verify practitioner metadata (including title code & active status) from BYT database
+        var bytPractitioner = await _mockGovClient.GetPractitionerByCchnAsync(claims.Cchn, cancellationToken);
+        var facilityCode = !string.IsNullOrWhiteSpace(bytPractitioner?.MaCskcbCongTac)
+            ? bytPractitioner.MaCskcbCongTac
+            : (claims.FacilityId ?? string.Empty);
 
         if (string.IsNullOrWhiteSpace(facilityCode))
         {
-            await RecordDenialAsync(null, "HOSPITAL_NOT_ONBOARDED", "Missing practitioner MaCskcb.", claims.Cccd, cancellationToken);
-            throw new HospitalNotActiveException("UNKNOWN");
+            throw new PermissionDeniedException(
+                "Không xác định được mã cơ sở khám chữa bệnh công tác (CSKCB) của bác sĩ.",
+                "MISSING_FACILITY");
         }
 
-        var existingHospital = await _hospitalRepository.GetByMaCskcbAsync(facilityCode, cancellationToken);
-        FacilityVerificationDto? facilityInfo = null;
-        if (existingHospital == null)
+        var maChucDanh = bytPractitioner?.MaChucDanh ?? claims.MaChucDanh;
+        var tenChucDanh = bytPractitioner?.TenChucDanh ?? claims.TenChucDanh;
+        var phamViHoatDong = bytPractitioner?.PhamViHoatDong ?? claims.ScopeOfPractice;
+        var bytStatus = bytPractitioner?.TrangThai ?? "Active";
+
+        if (!string.Equals(bytStatus, "Active", StringComparison.OrdinalIgnoreCase))
         {
-            facilityInfo = await _mockGovClient.GetFacilityByCodeAsync(facilityCode, cancellationToken);
-            if (facilityInfo == null || string.IsNullOrWhiteSpace(facilityInfo.TenBv))
+            _logger.LogWarning("Denying login for CCCD '{Cccd}' (CCHN '{Cchn}'): BYT status is '{Status}'", claims.Cccd, claims.Cchn, bytStatus);
+            throw new PermissionDeniedException(
+                $"Chứng chỉ hành nghề ({claims.Cchn}) hiện đang ở trạng thái '{bytStatus}' trên hệ thống Bộ Y tế và không thể đăng nhập.",
+                "CCHN_NOT_ACTIVE");
+        }
+
+        // 4. Determine whether this practitioner is the hardcoded Hospital Admin for this facility
+        var isDesignatedAdmin = await _hospitalRepository.IsHospitalAdminAsync(
+            facilityCode,
+            claims.Cccd,
+            claims.Cchn,
+            cancellationToken);
+
+        Hospital? hospital;
+        User? user;
+
+        if (isDesignatedAdmin)
+        {
+            // Designated Hospital Admin login:
+            // Provision hospital in inactive state (if missing), sync all practitioners of this hospital from BYT,
+            // and let the admin review & explicitly activate the hospital from the portal.
+            hospital = await _hospitalRepository.GetTrackedByMaCskcbAsync(facilityCode, cancellationToken);
+            if (hospital == null)
             {
-                await RecordDenialAsync(null, "HOSPITAL_NOT_ONBOARDED", "Hospital not found in BYT.", facilityCode, cancellationToken);
-                throw new HospitalNotActiveException(facilityCode);
-            }
-        }
-        else if (!existingHospital.IsActive)
-        {
-            await RecordDenialAsync(null, "HOSPITAL_NOT_ONBOARDED", "Hospital is inactive.", facilityCode, cancellationToken);
-            throw new HospitalNotActiveException(facilityCode);
-        }
+                var facilityInfo = await _mockGovClient.GetFacilityByCodeAsync(facilityCode, cancellationToken);
+                if (facilityInfo == null || string.IsNullOrWhiteSpace(facilityInfo.TenBv))
+                {
+                    throw new PermissionDeniedException(
+                        $"Không tìm thấy thông tin cơ sở y tế mã '{facilityCode}' trên CSDL Bộ Y tế.",
+                        "FACILITY_NOT_FOUND");
+                }
 
-        var sessionId = Guid.NewGuid().ToString("N");
-        Hospital hospital;
-        User user;
-        string roleName;
-        Guid? suspendedUserId = null;
-
-        await _unitOfWork.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            if (existingHospital == null)
-            {
                 hospital = new Hospital(
-                    maCskcb: facilityInfo!.MaBv,
+                    maCskcb: facilityInfo.MaBv,
                     name: facilityInfo.TenBv,
-                    address: string.IsNullOrWhiteSpace(facilityInfo.DiaChi) ? "Vietnam" : facilityInfo.DiaChi,
-                    isActive: true);
+                    address: string.IsNullOrWhiteSpace(facilityInfo.DiaChi) ? "Việt Nam" : facilityInfo.DiaChi,
+                    isActive: false);
 
                 await _hospitalRepository.AddAsync(hospital, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
-            }
-            else
-            {
-                hospital = existingHospital;
+                _logger.LogInformation(
+                    "Provisioned hospital '{HospitalName}' ({MaCskcb}) with IsActive=false pending admin activation.",
+                    hospital.Name,
+                    hospital.MaCskcb);
             }
 
-            var existingUser = await _userRepository.GetByCccdAsync(claims.Cccd, cancellationToken);
-            if (existingUser == null)
+            var facilityPractitioners = await _mockGovClient.GetPractitionersByFacilityAsync(facilityCode, cancellationToken);
+            await HospitalPractitionerSyncHelper.SyncPractitionersAsync(
+                hospital,
+                facilityPractitioners,
+                _userRepository,
+                claims.Cccd,
+                activateEligibleUsers: hospital.IsActive,
+                cancellationToken);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            user = await _userRepository.GetByCccdAsync(claims.Cccd, cancellationToken)
+                ?? throw new InvalidOperationException("Failed to provision Hospital Admin account.");
+        }
+        else
+        {
+            // Regular doctor login: DO NOT auto-create hospital or doctor accounts.
+            // Both the hospital and the doctor's account must already be provisioned and activated by the Hospital Admin.
+            hospital = await _hospitalRepository.GetByMaCskcbAsync(facilityCode, cancellationToken);
+            if (hospital == null)
             {
-                user = new User(
+                throw new PermissionDeniedException(
+                    $"Bệnh viện (mã {facilityCode}) chưa được quản trị viên thiết lập và kích hoạt trên hệ thống NeuroScan.",
+                    "HOSPITAL_NOT_ACTIVE");
+            }
+
+            user = await _userRepository.GetByCccdAsync(claims.Cccd, cancellationToken);
+            if (user == null || !user.IsActive || !hospital.IsActive)
+            {
+                _logger.LogWarning(
+                    "Denying login for doctor CCCD '{Cccd}' at facility '{MaCskcb}': HospitalIsActive={HospitalActive}, UserExists={UserExists}, UserIsActive={UserActive}",
                     claims.Cccd,
-                    claims.Name,
-                    UserRole.DOCTOR_USER,
-                    hospital.Id,
-                    claims.Cchn,
-                    isActive: true);
-
-                await _userRepository.AddAsync(user, cancellationToken);
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
-            }
-            else
-            {
-                if (!existingUser.IsActive)
-                {
-                    suspendedUserId = existingUser.Id;
-                    throw new PermissionDeniedException("User is suspended.", "USER_SUSPENDED");
-                }
-
-                existingUser.UpdateProfile(claims.Name, claims.Cchn);
-                existingUser.AssignHospital(hospital.Id);
-                await _userRepository.UpdateAsync(existingUser, cancellationToken);
-                await _unitOfWork.SaveChangesAsync(cancellationToken);
-                user = existingUser;
+                    facilityCode,
+                    hospital.IsActive,
+                    user != null,
+                    user?.IsActive ?? false);
+                throw new PermissionDeniedException(
+                    "Tài khoản bác sĩ chưa được kích hoạt. Vui lòng chờ quản trị viên bệnh viện đăng nhập và kích hoạt bệnh viện trước khi sử dụng.",
+                    "ACCOUNT_NOT_ACTIVE");
             }
 
-            roleName = user.Role.ToString();
+            user.UpdateProfile(claims.Name, claims.Cchn, maChucDanh, tenChucDanh, phamViHoatDong);
+            await _userRepository.UpdateAsync(user, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
-            await _auditService.RecordAsync(
-                user.Id,
-                "LOGIN_SUCCESS",
-                "UserSession",
-                sessionId,
-                new { maCskcb = hospital.MaCskcb, role = roleName },
-                cancellationToken);
-
-            await _unitOfWork.CommitTransactionAsync(cancellationToken);
-        }
-        catch (PermissionDeniedException ex) when (ex.Code == "USER_SUSPENDED")
-        {
-            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
-            await RecordDenialAsync(
-                suspendedUserId,
-                "USER_SUSPENDED",
-                "User is suspended.",
-                suspendedUserId?.ToString() ?? claims.Cccd,
-                cancellationToken);
-            throw;
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
-            throw;
-        }
+        // 5. Generate server-side session
+        var sessionId = Guid.NewGuid().ToString("N");
 
         var userSession = new UserSession
         {
@@ -236,43 +220,34 @@ public class CallbackCommandHandler : IRequestHandler<CallbackCommand, SessionRe
             UserId = user.Id,
             Cccd = claims.Cccd,
             FullName = user.FullName,
-            Role = roleName,
+            Role = user.Role.ToString(),
             HospitalId = hospital.Id,
             MaCskcb = hospital.MaCskcb,
             HospitalName = hospital.Name,
             MaCchn = user.MaCchn,
+            MaChucDanh = user.MaChucDanh ?? maChucDanh,
+            TenChucDanh = user.TenChucDanh ?? tenChucDanh,
+            PhamViHoatDong = user.PhamViHoatDong ?? phamViHoatDong,
             AccessToken = tokenResponse.AccessToken,
             RefreshToken = tokenResponse.RefreshToken,
             IdToken = tokenResponse.IdToken,
             ExpiresAt = DateTimeOffset.UtcNow.AddHours(8)
         };
 
+        // 6. Store session in secure server-side vault (Redis / MemoryCache)
         await _sessionManager.SaveSessionAsync(userSession, TimeSpan.FromHours(8), cancellationToken);
 
         return new SessionResultDto(
             sessionId,
             user.Id,
             user.FullName,
-            roleName,
+            user.Role.ToString(),
             hospital.MaCskcb,
             hospital.Name,
+            hospital.IsActive,
             user.MaCchn,
-            transaction.ReturnUrl);
-    }
-
-    private Task RecordDenialAsync(
-        Guid? userId,
-        string code,
-        string reason,
-        string resourceId,
-        CancellationToken cancellationToken)
-    {
-        return _auditService.RecordFailureAsync(
-            userId,
-            "LOGIN_DENIED",
-            "Auth",
-            resourceId,
-            new { code, reason },
-            cancellationToken);
+            userSession.MaChucDanh,
+            userSession.TenChucDanh,
+            userSession.PhamViHoatDong);
     }
 }

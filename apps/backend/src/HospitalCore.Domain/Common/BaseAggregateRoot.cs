@@ -20,3 +20,4 @@ public abstract class BaseAggregateRoot : BaseEntity
         _domainEvents.Clear();
     }
 }
+

@@ -11,12 +11,15 @@ public static class DependencyInjection
     {
         var assembly = typeof(DependencyInjection).Assembly;
 
+        // Register custom in-process mediator
         services.AddScoped<IMediator, CustomMediator>();
 
+        // Register pipeline behaviors (Order: Logging -> Validation -> Transaction)
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
 
+        // Register all IRequestHandler implementations
         var handlerTypes = assembly.GetTypes()
             .Where(t => !t.IsAbstract && !t.IsInterface)
             .SelectMany(t => t.GetInterfaces(), (t, i) => new { Implementation = t, Interface = i })
@@ -27,6 +30,7 @@ public static class DependencyInjection
             services.AddScoped(handler.Interface, handler.Implementation);
         }
 
+        // Register all IValidator implementations
         var validatorTypes = assembly.GetTypes()
             .Where(t => !t.IsAbstract && !t.IsInterface)
             .SelectMany(t => t.GetInterfaces(), (t, i) => new { Implementation = t, Interface = i })

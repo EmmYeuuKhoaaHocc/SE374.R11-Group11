@@ -1,0 +1,17 @@
+## .NET Core
+bin/
+obj/
+*.user
+*.userosscache
+*.suo
+*.userprefs
+*.log
+msbuild.log
+.idea/
+.vscode/
+.DS_Store
+/storage/
+.local/
+Library/
+!src/HospitalCore.Infrastructure/Storage
+!src/HospitalCore.Application/Common/Interfaces/Storage

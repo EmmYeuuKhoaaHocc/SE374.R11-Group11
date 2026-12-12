@@ -10,3 +10,4 @@ public class HospitalNotActiveException : Exception
         MaCskcb = maCskcb;
     }
 }
+

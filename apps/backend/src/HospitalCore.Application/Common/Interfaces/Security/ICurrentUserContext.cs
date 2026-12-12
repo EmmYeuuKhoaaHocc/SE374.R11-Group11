@@ -8,7 +8,10 @@ public interface ICurrentUserContext
     string? Role { get; }
     Guid? HospitalId { get; }
     string? MaCskcb { get; }
-    string? HospitalName { get; }
     string? MaCchn { get; }
+    string? MaChucDanh { get; }
+    string? TenChucDanh { get; }
+    string? PhamViHoatDong { get; }
     bool IsAuthenticated { get; }
 }
+

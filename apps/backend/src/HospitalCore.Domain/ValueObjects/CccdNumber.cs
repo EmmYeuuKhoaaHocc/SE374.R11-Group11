@@ -30,3 +30,4 @@ public sealed class CccdNumber : ValueObject
         yield return Value;
     }
 }
+

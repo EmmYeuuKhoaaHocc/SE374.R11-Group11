@@ -10,52 +10,49 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
     {
         builder.ToTable("audit_logs");
 
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id)
-            .HasColumnName("id")
-            .ValueGeneratedOnAdd();
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Id).HasColumnName("id");
 
-        builder.Property(x => x.UserId)
-            .HasColumnName("user_id");
+        builder.Property(a => a.UserId).HasColumnName("user_id");
 
-        builder.Property(x => x.Action)
+        builder.Property(a => a.Action)
             .HasColumnName("action")
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.Property(x => x.ResourceType)
+        builder.Property(a => a.ResourceType)
             .HasColumnName("resource_type")
-            .HasMaxLength(100)
+            .HasMaxLength(50)
             .IsRequired();
 
-        builder.Property(x => x.ResourceId)
+        builder.Property(a => a.ResourceId)
             .HasColumnName("resource_id")
-            .HasMaxLength(100)
+            .HasMaxLength(64)
             .IsRequired();
 
-        builder.Property(x => x.IpAddress)
+        builder.Property(a => a.IpAddress)
             .HasColumnName("ip_address")
             .HasMaxLength(45)
             .IsRequired();
 
-        builder.Property(x => x.UserAgent)
-            .HasColumnName("user_agent")
-            .HasMaxLength(500);
+        builder.Property(a => a.UserAgent)
+            .HasColumnName("user_agent");
 
-        builder.Property(x => x.PayloadSnapshot)
+        builder.Property(a => a.PayloadSnapshot)
             .HasColumnName("payload_snapshot")
             .HasColumnType("jsonb");
 
-        builder.Property(x => x.Timestamp)
+        builder.Property(a => a.Timestamp)
             .HasColumnName("timestamp")
             .IsRequired();
 
-        builder.HasIndex(x => x.UserId).HasDatabaseName("ix_audit_logs_user_id");
-        builder.HasIndex(x => x.Timestamp).HasDatabaseName("ix_audit_logs_timestamp");
+        builder.HasIndex(a => new { a.ResourceType, a.ResourceId });
+        builder.HasIndex(a => a.Timestamp);
 
-        builder.HasOne(x => x.User)
+        builder.HasOne(a => a.User)
             .WithMany()
-            .HasForeignKey(x => x.UserId)
+            .HasForeignKey(a => a.UserId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
+

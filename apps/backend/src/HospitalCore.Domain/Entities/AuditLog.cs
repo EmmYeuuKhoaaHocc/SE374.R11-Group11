@@ -12,6 +12,7 @@ public class AuditLog
     public string? PayloadSnapshot { get; private set; }
     public DateTimeOffset Timestamp { get; private set; }
 
+    // Navigation
     public User? User { get; private set; }
 
     protected AuditLog() { }
@@ -35,3 +36,4 @@ public class AuditLog
         Timestamp = DateTimeOffset.UtcNow;
     }
 }
+
