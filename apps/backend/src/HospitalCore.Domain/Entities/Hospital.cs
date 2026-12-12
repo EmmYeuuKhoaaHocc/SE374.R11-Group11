@@ -11,7 +11,9 @@ public class Hospital : BaseAggregateRoot
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    // Navigation collections
     public ICollection<User> Users { get; private set; } = new List<User>();
+    public ICollection<BrainTumorCase> Cases { get; private set; } = new List<BrainTumorCase>();
 
     protected Hospital() : base() { }
 
@@ -38,3 +40,4 @@ public class Hospital : BaseAggregateRoot
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 }
+

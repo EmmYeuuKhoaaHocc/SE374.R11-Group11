@@ -13,25 +13,49 @@ public class HospitalRepository : IHospitalRepository
         _context = context;
     }
 
-    public Task<Hospital?> GetByIdAsync(Guid hospitalId, CancellationToken ct = default)
+    public async Task<Hospital?> GetByIdAsync(Guid hospitalId, CancellationToken ct = default)
     {
-        return _context.Hospitals.FirstOrDefaultAsync(x => x.Id == hospitalId, ct);
+        return await _context.Hospitals.FindAsync(new object[] { hospitalId }, ct);
     }
 
-    public Task<Hospital?> GetByMaCskcbAsync(string maCskcb, CancellationToken ct = default)
+    public async Task<Hospital?> GetByMaCskcbAsync(string maCskcb, CancellationToken ct = default)
     {
-        var normalized = maCskcb.Trim();
-        return _context.Hospitals.FirstOrDefaultAsync(x => x.MaCskcb == normalized, ct);
+        return await _context.Hospitals
+            .AsNoTracking()
+            .FirstOrDefaultAsync(h => h.MaCskcb == maCskcb.Trim(), ct);
+    }
+
+    public async Task<Hospital?> GetTrackedByMaCskcbAsync(string maCskcb, CancellationToken ct = default)
+    {
+        return await _context.Hospitals
+            .FirstOrDefaultAsync(h => h.MaCskcb == maCskcb.Trim(), ct);
     }
 
     public async Task<IReadOnlyList<Hospital>> GetAllAsync(CancellationToken ct = default)
     {
-        return await _context.Hospitals.OrderBy(x => x.Name).ToListAsync(ct);
+        return await _context.Hospitals
+            .AsNoTracking()
+            .OrderBy(h => h.Name)
+            .ToListAsync(ct);
     }
 
-    public Task AddAsync(Hospital hospital, CancellationToken ct = default)
+    public async Task<bool> IsHospitalAdminAsync(string maCskcb, string cccd, string? maCchn = null, CancellationToken ct = default)
     {
-        return _context.Hospitals.AddAsync(hospital, ct).AsTask();
+        var cleanCode = maCskcb.Trim();
+        var cleanCccd = cccd.Trim();
+        var cleanCchn = string.IsNullOrWhiteSpace(maCchn) ? null : maCchn.Trim().ToUpperInvariant();
+
+        return await _context.HospitalAdmins
+            .AsNoTracking()
+            .AnyAsync(
+                a => a.MaCskcb == cleanCode &&
+                     (a.Cccd == cleanCccd || (cleanCchn != null && a.MaCchn == cleanCchn)),
+                ct);
+    }
+
+    public async Task AddAsync(Hospital hospital, CancellationToken ct = default)
+    {
+        await _context.Hospitals.AddAsync(hospital, ct);
     }
 
     public Task UpdateAsync(Hospital hospital, CancellationToken ct = default)
@@ -40,3 +64,4 @@ public class HospitalRepository : IHospitalRepository
         return Task.CompletedTask;
     }
 }
+

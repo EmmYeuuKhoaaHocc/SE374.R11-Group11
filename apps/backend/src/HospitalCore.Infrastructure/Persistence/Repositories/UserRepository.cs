@@ -13,24 +13,28 @@ public class UserRepository : IUserRepository
         _context = context;
     }
 
-    public Task<User?> GetByIdAsync(Guid userId, CancellationToken ct = default)
+    public async Task<User?> GetByIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return _context.Users
-            .Include(x => x.Hospital)
-            .FirstOrDefaultAsync(x => x.Id == userId, ct);
+        return await _context.Users.FindAsync(new object[] { userId }, ct);
     }
 
-    public Task<User?> GetByCccdAsync(string cccd, CancellationToken ct = default)
+    public async Task<User?> GetByCccdAsync(string cccd, CancellationToken ct = default)
     {
-        var normalized = cccd.Trim();
-        return _context.Users
-            .Include(x => x.Hospital)
-            .FirstOrDefaultAsync(x => x.Cccd == normalized, ct);
+        return await _context.Users.FirstOrDefaultAsync(u => u.Cccd == cccd.Trim(), ct);
     }
 
-    public Task AddAsync(User user, CancellationToken ct = default)
+    public async Task<IReadOnlyList<User>> GetByHospitalIdAsync(Guid hospitalId, CancellationToken ct = default)
     {
-        return _context.Users.AddAsync(user, ct).AsTask();
+        return await _context.Users
+            .Where(u => u.HospitalId == hospitalId)
+            .OrderBy(u => u.MaChucDanh)
+            .ThenBy(u => u.FullName)
+            .ToListAsync(ct);
+    }
+
+    public async Task AddAsync(User user, CancellationToken ct = default)
+    {
+        await _context.Users.AddAsync(user, ct);
     }
 
     public Task UpdateAsync(User user, CancellationToken ct = default)
@@ -39,3 +43,4 @@ public class UserRepository : IUserRepository
         return Task.CompletedTask;
     }
 }
+
