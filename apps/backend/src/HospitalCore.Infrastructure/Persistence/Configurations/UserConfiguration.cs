@@ -10,53 +10,74 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         builder.ToTable("users");
 
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.HasKey(u => u.Id);
+        builder.Property(u => u.Id).HasColumnName("id");
 
-        builder.Property(x => x.Cccd)
+        builder.Property(u => u.Cccd)
             .HasColumnName("cccd")
             .HasMaxLength(12)
             .IsRequired();
 
-        builder.HasIndex(x => x.Cccd)
-            .IsUnique()
-            .HasDatabaseName("ix_users_cccd");
+        builder.HasIndex(u => u.Cccd).IsUnique();
 
-        builder.Property(x => x.FullName)
+        builder.Property(u => u.FullName)
             .HasColumnName("full_name")
-            .HasMaxLength(255)
+            .HasMaxLength(150)
             .IsRequired();
 
-        builder.Property(x => x.Role)
+        builder.Property(u => u.Role)
             .HasColumnName("role")
             .HasConversion<string>()
-            .HasMaxLength(50)
+            .HasMaxLength(30)
             .IsRequired();
 
-        builder.Property(x => x.HospitalId)
+        builder.Property(u => u.HospitalId)
             .HasColumnName("hospital_id")
             .IsRequired();
 
-        builder.Property(x => x.MaCchn)
+        builder.HasIndex(u => u.HospitalId);
+
+        builder.Property(u => u.MaCchn)
             .HasColumnName("ma_cchn")
             .HasMaxLength(50);
 
-        builder.Property(x => x.IsActive)
+        builder.Property(u => u.MaChucDanh)
+            .HasColumnName("ma_chuc_danh")
+            .HasMaxLength(30);
+
+        builder.Property(u => u.TenChucDanh)
+            .HasColumnName("ten_chuc_danh")
+            .HasMaxLength(150);
+
+        builder.Property(u => u.PhamViHoatDong)
+            .HasColumnName("pham_vi_hoat_dong")
+            .HasMaxLength(200);
+
+        builder.Property(u => u.TitleTier)
+            .HasColumnName("title_tier");
+
+        builder.Property(u => u.LastAssignedAt)
+            .HasColumnName("last_assigned_at");
+
+        builder.HasIndex(u => new { u.HospitalId, u.IsActive, u.TitleTier });
+
+        builder.Property(u => u.IsActive)
             .HasColumnName("is_active")
             .HasDefaultValue(true)
             .IsRequired();
 
-        builder.Property(x => x.CreatedAt)
+        builder.Property(u => u.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();
 
-        builder.Property(x => x.UpdatedAt)
+        builder.Property(u => u.UpdatedAt)
             .HasColumnName("updated_at")
             .IsRequired();
 
-        builder.HasOne(x => x.Hospital)
+        builder.HasOne(u => u.Hospital)
             .WithMany(h => h.Users)
-            .HasForeignKey(x => x.HospitalId)
+            .HasForeignKey(u => u.HospitalId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
