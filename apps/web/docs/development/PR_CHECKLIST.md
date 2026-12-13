@@ -1,0 +1,24 @@
+# Frontend Pull Request Checklist
+
+- [ ] The change stays within the owning feature or has architecture-owner review for shared files.
+- [ ] No personal `BackEnd/` findings were used as NeuroScan contracts.
+- [ ] Authentication, session management, routing guards, and API interceptors are unchanged unless explicitly scoped.
+- [ ] Backend DTOs, `ApiResponse<T>`, pagination metadata, and Backend messages are used according to confirmed contracts.
+- [ ] Forms, loading/error/empty states, keyboard behavior, and accessibility semantics are covered where applicable.
+- [ ] Native semantic element is preferred.
+- [ ] Every control has an accessible name/label.
+- [ ] Keyboard/focus/Escape/focus restoration is tested when relevant.
+- [ ] Loading/error/empty states use appropriate semantic roles.
+- [ ] Repeated actions include item context.
+- [ ] No unnecessary `data-testid` was added.
+- [ ] Text and accessible copy use i18n.
+- [ ] API requests send the correct `Accept-Language`.
+- [ ] UI changes are tested with both `en-US` and `vi-VN`.
+- [ ] No Blueprint mock endpoint or synthetic DTO was copied into a real feature.
+- [ ] `npm run lint` passes.
+- [ ] `npm run typecheck` passes.
+- [ ] `npm run test` passes.
+- [ ] `npm run build` passes.
+- [ ] UI showcase/build verification is reported only when a showcase workspace exists and is in scope.
+- [ ] `git diff --check` passes.
+- [ ] Browser verification and its scope are reported accurately; jsdom tests are not described as browser verification.
