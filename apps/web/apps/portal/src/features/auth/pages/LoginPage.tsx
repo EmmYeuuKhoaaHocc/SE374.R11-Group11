@@ -1,24 +1,23 @@
-import { LanguageSwitcher, useTranslation } from "@neuroscan/i18n";
-import { Alert, Button, Card } from "@neuroscan/ui";
-import { ShieldCheck } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { useTranslation, LanguageSwitcher } from "@neuroscan/i18n";
+import { Button, Card, Alert, Badge } from "@neuroscan/ui";
+import { useCurrentUser } from "../hooks/useCurrentUser";
 import { getVneidLoginUrl } from "../api/auth.api";
-import { resolveAuthErrorMessage } from "../utils/auth-errors";
 
 export function LoginPage() {
   const { t } = useTranslation();
+  const { data: user, isLoading } = useCurrentUser();
   const [searchParams] = useSearchParams();
+  const errorMessage = searchParams.get("error");
 
-  const errorCode = searchParams.get("errorCode") || searchParams.get("error");
-  const errorDescription = searchParams.get("error_description");
-  const returnUrl = searchParams.get("returnUrl");
-  const errorMessage = errorCode || errorDescription
-    ? resolveAuthErrorMessage(t, errorCode, errorDescription)
-    : null;
-
-  function handleVneidLogin() {
-    window.location.assign(getVneidLoginUrl(returnUrl));
+  // If already authenticated, redirect to dashboard
+  if (!isLoading && user) {
+    return <Navigate to="/" replace />;
   }
+
+  const handleLogin = () => {
+    window.location.href = getVneidLoginUrl();
+  };
 
   return (
     <div
@@ -26,47 +25,74 @@ export function LoginPage() {
         minHeight: "100vh",
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "1.5rem",
-        backgroundColor: "#f8fafc",
-        gap: "1rem",
+        backgroundColor: "var(--ns-color-bg, #f9f9f9)",
       }}
     >
-      <div style={{ width: "100%", maxWidth: "30rem", display: "flex", justifyContent: "flex-end" }}>
+      {/* Top Navbar */}
+      <header
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "16px 32px",
+          borderBottom: "1px solid var(--ns-color-surface-hover, #e7e7e7)",
+          backgroundColor: "var(--ns-color-surface, #ffffff)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700 }}>
+            NeuroScan Medical
+          </h1>
+          <Badge tone="info">Platform</Badge>
+        </div>
         <LanguageSwitcher />
-      </div>
+      </header>
 
-      <Card style={{ width: "100%", maxWidth: "30rem", padding: "2rem" }}>
-        <div style={{ display: "grid", gap: "1.25rem", textAlign: "center" }}>
-          <div style={{ display: "flex", justifyContent: "center" }}>
-            <div style={{ padding: "0.75rem", borderRadius: "9999px", backgroundColor: "#e0f2fe" }}>
-              <ShieldCheck size={32} color="#0284c7" />
-            </div>
-          </div>
-
-          <div>
-            <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{t("auth.login.title")}</h1>
-            <p style={{ marginTop: "0.5rem", color: "#475569", fontSize: "0.9375rem" }}>
-              {t("auth.login.subtitle")}
+      {/* Main Container */}
+      <main
+        style={{
+          flex: 1,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 24,
+        }}
+      >
+        <Card style={{ maxWidth: 480, width: "100%", padding: 36 }}>
+          <div style={{ textAlign: "center", marginBottom: 28 }}>
+            <h2 style={{ margin: "0 0 8px", fontSize: "1.5rem", fontWeight: 700 }}>
+              {t("features.auth.loginTitle")}
+            </h2>
+            <p style={{ margin: 0, color: "var(--ns-color-text-muted, #737373)", fontSize: "0.95rem" }}>
+              {t("features.auth.loginSubtitle")}
             </p>
           </div>
 
-          {errorMessage ? (
-            <Alert tone="error" heading={t("auth.login.errorHeading")} style={{ textAlign: "left" }}>
-              {errorMessage}
+          {errorMessage && (
+            <Alert
+              tone="error"
+              role="alert"
+              heading={t("features.auth.loginFailedTitle")}
+              style={{ marginBottom: 20 }}
+            >
+              <span style={{ fontSize: "0.9rem" }}>{errorMessage}</span>
             </Alert>
-          ) : null}
+          )}
 
-          <Button size="lg" variant="primary" onClick={handleVneidLogin} style={{ width: "100%" }}>
-            {t("auth.login.vneidButton")}
+          <Alert tone="info" role="status" style={{ marginBottom: 24 }}>
+            {t("features.auth.mockNotice")}
+          </Alert>
+
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={handleLogin}
+            style={{ width: "100%", justifyContent: "center" }}
+          >
+            {t("features.auth.vneidLogin")}
           </Button>
-
-          <p style={{ fontSize: "0.75rem", color: "#64748b", margin: 0 }}>
-            {t("auth.login.securityNote")}
-          </p>
-        </div>
-      </Card>
+        </Card>
+      </main>
     </div>
   );
 }

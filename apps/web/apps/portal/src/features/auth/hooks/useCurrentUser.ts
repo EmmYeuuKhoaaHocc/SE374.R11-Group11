@@ -15,3 +15,4 @@ export function useCurrentUser() {
     retry: false,
   });
 }
+

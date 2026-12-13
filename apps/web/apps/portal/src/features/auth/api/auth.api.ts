@@ -1,53 +1,32 @@
 import { apiClient } from "../../../app/api-client";
 
-export type UserRole = "DOCTOR_USER" | "HOSPITAL_ADMIN" | "MOH_ADMIN";
-
 export interface CurrentUser {
   userId: string;
   cccd: string;
   fullName: string;
-  role: UserRole | string;
+  role: string;
   hospitalId: string;
-  maCskcb: string;
-  hospitalName: string;
-  maCchn: string | null;
+  maCskcb?: string;
+  hospitalName?: string;
+  hospitalIsActive: boolean;
+  maCchn?: string;
+  maChucDanh?: string;
+  tenChucDanh?: string;
+  phamViHoatDong?: string;
 }
 
-export interface ExchangeSessionPayload {
-  code: string;
-  state: string;
-}
-
-export interface ExchangeSessionResult {
+export interface ExchangeSessionResponse {
+  sessionId: string;
   userId: string;
   fullName: string;
-  role: UserRole | string;
+  role: string;
   maCskcb: string;
   hospitalName: string;
-  maCchn: string | null;
-  returnUrl: string;
-}
-
-export function getVneidLoginUrl(returnUrl?: string | null): string {
-  if (!returnUrl || !isSafeLocalReturnUrl(returnUrl)) {
-    return "/api/auth/login";
-  }
-
-  return `/api/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`;
-}
-
-export function isSafeLocalReturnUrl(value: string | null | undefined): value is string {
-  if (!value) {
-    return false;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\");
-}
-
-export async function exchangeSession(payload: ExchangeSessionPayload): Promise<ExchangeSessionResult> {
-  const response = await apiClient.post<ExchangeSessionResult>("/api/auth/exchange-session", payload);
-  return response.data;
+  hospitalIsActive: boolean;
+  maCchn?: string;
+  maChucDanh?: string;
+  tenChucDanh?: string;
+  phamViHoatDong?: string;
 }
 
 export async function getCurrentUser(): Promise<CurrentUser> {
@@ -55,6 +34,18 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return response.data;
 }
 
+export async function exchangeSession(code: string, state?: string): Promise<ExchangeSessionResponse> {
+  const response = await apiClient.post<ExchangeSessionResponse>("/api/v1/auth/exchange-session", {
+    code,
+    state,
+  });
+  return response.data;
+}
+
 export async function logout(): Promise<void> {
-  await apiClient.post("/api/auth/logout");
+  await apiClient.post("/auth/logout");
+}
+
+export function getVneidLoginUrl(): string {
+  return "/auth/login";
 }
