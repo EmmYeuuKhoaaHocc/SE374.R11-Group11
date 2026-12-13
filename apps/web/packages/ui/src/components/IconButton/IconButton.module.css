@@ -1,0 +1,70 @@
+.root {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: var(--ns-radius-md);
+  color: var(--ns-color-text);
+  background: transparent;
+  transition:
+    background-color var(--ns-duration-fast) var(--ns-ease-standard),
+    border-color var(--ns-duration-fast) var(--ns-ease-standard),
+    color var(--ns-duration-fast) var(--ns-ease-standard),
+    transform var(--ns-duration-fast) var(--ns-ease-standard);
+}
+
+.root:hover:not(:disabled) {
+  background: var(--ns-color-surface-muted);
+  color: var(--ns-color-primary);
+  transform: translateY(-1px);
+}
+
+.root:active:not(:disabled) { transform: translateY(0) scale(0.96); }
+
+.root:disabled {
+  cursor: not-allowed;
+  color: var(--ns-color-disabled-text);
+  background: var(--ns-color-disabled-surface);
+  border-color: var(--ns-color-disabled-border);
+}
+
+.sizeSm {
+  inline-size: var(--ns-control-height-sm);
+  block-size: var(--ns-control-height-sm);
+}
+
+.sizeMd {
+  inline-size: var(--ns-control-height-md);
+  block-size: var(--ns-control-height-md);
+}
+
+.sizeLg {
+  inline-size: var(--ns-control-height-lg);
+  block-size: var(--ns-control-height-lg);
+}
+
+.loadingIndicator {
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid currentColor;
+  border-block-end-color: transparent;
+  border-radius: var(--ns-radius-full);
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    transition: none;
+    transform: none !important;
+  }
+
+  .loadingIndicator {
+    animation: none;
+  }
+}

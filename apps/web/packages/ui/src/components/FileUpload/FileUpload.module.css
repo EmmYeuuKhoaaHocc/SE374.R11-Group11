@@ -1,0 +1,14 @@
+.root { display: grid; gap: var(--ns-space-2); }
+.label { color: var(--ns-color-text); font-weight: var(--ns-font-weight-medium); }
+.dropzone { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ns-space-2); min-block-size: var(--ns-control-height-md); padding: var(--ns-space-2) var(--ns-space-3); border: 1px dashed var(--ns-color-border-strong); border-radius: var(--ns-radius-md); cursor: pointer; }
+.dropzone { transition: border-color var(--ns-duration-fast) var(--ns-ease-standard), background-color var(--ns-duration-fast) var(--ns-ease-standard); }
+.dropzone:hover { border-color: var(--ns-color-border-hover); background: var(--ns-color-surface-muted); }
+.dropzone:focus-within { border-color: var(--ns-color-focus-ring); box-shadow: 0 0 0 3px var(--ns-color-focus-ring-soft); outline: none; }
+.browse { color: var(--ns-color-primary); font-weight: var(--ns-font-weight-medium); }
+.filename { color: var(--ns-color-text-muted); }
+.input { inline-size: 0.1px; block-size: 0.1px; opacity: 0; position: absolute; }
+.hint { margin: 0; color: var(--ns-color-text-muted); font-size: var(--ns-font-size-sm); }
+.error { margin: 0; color: var(--ns-color-danger); font-size: var(--ns-font-size-sm); }
+.fileList { display: grid; gap: var(--ns-space-1); margin: 0; padding: 0; list-style: none; }
+.fileList li { display: flex; align-items: center; justify-content: space-between; gap: var(--ns-space-2); padding: var(--ns-space-2); background: var(--ns-color-surface-muted); border-radius: var(--ns-radius-sm); }
+.fileList button { min-inline-size: var(--ns-touch-target-min); min-block-size: var(--ns-touch-target-min); color: var(--ns-color-danger); background: transparent; border: 0; cursor: pointer; }

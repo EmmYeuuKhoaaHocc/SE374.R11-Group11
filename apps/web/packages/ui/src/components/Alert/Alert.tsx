@@ -5,6 +5,7 @@ import styles from "./Alert.module.css";
 export type AlertTone = "neutral" | "info" | "success" | "warning" | "error";
 export type AlertRole = "alert" | "status";
 
+/** Props for a semantic status or attention message. */
 export interface AlertProps extends ComponentPropsWithRef<"div"> {
   tone?: AlertTone;
   heading?: ReactNode;
@@ -12,6 +13,12 @@ export interface AlertProps extends ComponentPropsWithRef<"div"> {
   children: ReactNode;
 }
 
+/**
+ * An informative message with explicit semantic tone and live-region behavior.
+ *
+ * @example
+ * <Alert tone="error" heading="Unable to save">Try again later.</Alert>
+ */
 export const Alert = forwardRef<HTMLDivElement, AlertProps>(function Alert({
   "aria-live": ariaLive,
   "aria-labelledby": ariaLabelledby,

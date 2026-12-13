@@ -1,0 +1,9 @@
+.root { display: grid; gap: var(--ns-space-1); }
+.label { display: inline-flex; align-items: center; gap: var(--ns-space-2); min-block-size: var(--ns-touch-target-min); color: var(--ns-color-text); cursor: pointer; }
+.input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.track { display: inline-flex; align-items: center; inline-size: 2.75rem; block-size: 1.5rem; padding: 0.125rem; background: var(--ns-color-border-strong); border-radius: var(--ns-radius-full); transition: background var(--ns-duration-fast) var(--ns-ease-standard); }
+.thumb { inline-size: 1.25rem; block-size: 1.25rem; background: var(--ns-color-surface); border-radius: var(--ns-radius-full); box-shadow: var(--ns-shadow-sm); transition: transform var(--ns-duration-fast) var(--ns-ease-standard); }
+.input:checked + .track { background: var(--ns-color-primary); }
+.input:checked + .track .thumb { transform: translateX(1.25rem); }
+.input:focus-visible + .track { outline: 2px solid var(--ns-color-focus-ring); outline-offset: 2px; }
+.hint { margin: 0; color: var(--ns-color-text-muted); font-size: var(--ns-font-size-sm); }

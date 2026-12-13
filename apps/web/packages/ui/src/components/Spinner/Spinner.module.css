@@ -24,11 +24,15 @@
   height: 100%;
   inline-size: 100%;
   block-size: 100%;
+
   border: 3px solid currentColor;
   border-bottom-color: transparent;
   border-block-end-color: transparent;
+
   border-radius: 50%;
+
   animation: spin 700ms linear infinite;
+  -webkit-animation: spin 700ms linear infinite;
 }
 
 @keyframes spin {
@@ -40,8 +44,32 @@
   }
 }
 
+@-webkit-keyframes spin {
+  from {
+    -webkit-transform: rotate(0deg);
+  }
+  to {
+    -webkit-transform: rotate(360deg);
+  }
+}
+
+/* .circle {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 3px solid currentColor;
+  border-block-end-color: transparent;
+  border-radius: var(--ns-radius-full);
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .circle {
     animation: none;
   }
-}
+} */

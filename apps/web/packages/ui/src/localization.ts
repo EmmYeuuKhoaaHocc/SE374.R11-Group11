@@ -113,8 +113,11 @@ export type UiMessagesOverrides = {
 };
 
 export interface UiLocalizationConfig {
+  /** BCP 47 locale used by the default Intl formatter implementations. */
   locale?: string;
+  /** Global defaults. Component-level props always take precedence. */
   messages?: UiMessagesOverrides;
+  /** Optional application-owned formatter overrides. */
   formatters?: Partial<UiFormatters>;
 }
 
@@ -278,6 +281,11 @@ export interface UiLocalizationProviderProps {
   children: ReactNode;
 }
 
+/**
+ * Provides localized defaults for shared components without coupling the UI
+ * package to an i18n engine. Nested providers merge their messages and inherit
+ * the current locale/formatters unless explicitly overridden.
+ */
 export function UiLocalizationProvider({ config, children }: UiLocalizationProviderProps) {
   const parent = useContext(UiLocalizationContext);
   const locale = config?.locale ?? parent.locale;
@@ -297,3 +305,4 @@ export function UiLocalizationProvider({ config, children }: UiLocalizationProvi
 export function useUiLocalization(): UiLocalizationValue {
   return useContext(UiLocalizationContext);
 }
+

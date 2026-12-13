@@ -1,0 +1,77 @@
+.wrapper {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  background: var(--ns-color-surface);
+}
+
+.table {
+  inline-size: 100%;
+  min-inline-size: 36rem;
+  border-collapse: collapse;
+  color: var(--ns-color-text);
+  font-size: var(--ns-font-size-sm);
+  text-align: start;
+}
+
+.header {
+  border-block-end: 1px solid var(--ns-color-border);
+  background: var(--ns-color-surface-muted);
+}
+
+.row {
+  border-block-end: 1px solid var(--ns-color-border);
+  transition: background-color var(--ns-duration-fast) var(--ns-ease-standard);
+}
+
+.body .row:hover .cell {
+  background: var(--ns-color-surface-hover);
+}
+
+.body .row:last-child {
+  border-block-end: 0;
+}
+
+.head,
+.cell {
+  padding: var(--ns-space-3);
+  vertical-align: middle;
+}
+
+.head {
+  color: var(--ns-color-text-muted);
+  font-weight: var(--ns-font-weight-semibold);
+  letter-spacing: 0.01em;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.head[align="right"],
+.cell[align="right"] {
+  text-align: end;
+}
+
+.cell[align="right"] {
+  padding-inline-end: var(--ns-space-5);
+}
+
+.head[align="center"],
+.cell[align="center"] {
+  text-align: center;
+}
+
+.cell {
+  background: var(--ns-color-surface);
+}
+
+.caption {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  padding: 0;
+  color: var(--ns-color-text-muted);
+  font-size: var(--ns-font-size-sm);
+  text-align: start;
+}

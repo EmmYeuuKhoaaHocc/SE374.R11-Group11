@@ -1,9 +1,2 @@
-export { ToastProvider } from "./Toast";
-export { useToast } from "./toast-context";
-export type {
-  ToastContextValue,
-  ToastItem,
-  ToastOptions,
-  ToastProviderProps,
-  ToastVariant,
-} from "./toast-context";
+export { ToastProvider, useToast } from "./Toast";
+export type { ToastContextValue, ToastItem, ToastOptions, ToastProviderProps, ToastVariant } from "./Toast";

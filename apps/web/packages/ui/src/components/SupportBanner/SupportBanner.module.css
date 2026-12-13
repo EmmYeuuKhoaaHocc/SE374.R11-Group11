@@ -1,0 +1,61 @@
+.root {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ns-space-3);
+  padding: var(--ns-space-2) var(--ns-space-4);
+  border-block-end: 1px solid color-mix(in srgb, var(--ns-color-warning) 40%, var(--ns-color-border));
+  color: var(--ns-color-warning);
+  background: var(--ns-color-warning-soft);
+  font-weight: var(--ns-font-weight-semibold);
+}
+
+/* the last minutes: same strip, error colours, so it cannot be missed */
+.urgent {
+  border-block-end-color: color-mix(in srgb, var(--ns-color-danger) 40%, var(--ns-color-border));
+  color: var(--ns-color-danger);
+  background: var(--ns-color-danger-soft);
+}
+
+.message,
+.time {
+  margin: 0;
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  min-block-size: 2rem;
+  padding-inline: var(--ns-space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--ns-radius-md);
+  color: inherit;
+  background: var(--ns-color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

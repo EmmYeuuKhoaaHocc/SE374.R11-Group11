@@ -1,0 +1,8 @@
+.root { position: relative; display: inline-block; }
+.menu { position: absolute; z-index: var(--ns-z-dropdown); inset-block-start: calc(100% + var(--ns-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 12rem; padding: var(--ns-space-1); background: var(--ns-color-surface); border: 1px solid var(--ns-color-border); border-radius: var(--ns-radius-lg); box-shadow: var(--ns-shadow-md); animation: ed-menu-in var(--ns-duration-fast) var(--ns-ease-standard); }
+.menuTop { inset-block-start: auto; inset-block-end: calc(100% + var(--ns-space-1)); }
+.item { min-block-size: var(--ns-touch-target-min); padding: var(--ns-space-2) var(--ns-space-3); color: var(--ns-color-text); font: inherit; text-align: start; background: transparent; border: 0; border-radius: var(--ns-radius-sm); cursor: pointer; }
+.item:hover, .item:focus-visible { background: var(--ns-color-primary-soft); outline: none; }
+.item:disabled { color: var(--ns-color-disabled-text); cursor: not-allowed; }
+@keyframes ed-menu-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }

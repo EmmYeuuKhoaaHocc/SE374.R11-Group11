@@ -1,0 +1,21 @@
+.root {
+  color: var(--ns-color-primary);
+  font-weight: var(--ns-font-weight-medium);
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.16em;
+}
+
+.root:hover {
+  color: var(--ns-color-primary-hover);
+}
+
+.root:visited {
+  color: var(--ns-color-primary);
+}
+
+.externalIcon {
+  display: inline-block;
+  margin-inline-start: var(--ns-space-1);
+  text-decoration: none;
+}

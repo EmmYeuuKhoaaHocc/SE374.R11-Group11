@@ -1,0 +1,18 @@
+.root {
+  flex: 0 0 auto;
+  background: var(--ns-color-divider);
+}
+
+.horizontal {
+  inline-size: 100%;
+  block-size: 1px;
+  margin-block: var(--ns-space-4);
+  border: 0;
+}
+
+.vertical {
+  align-self: stretch;
+  inline-size: 1px;
+  min-block-size: var(--ns-space-6);
+  margin-inline: var(--ns-space-4);
+}
