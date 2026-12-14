@@ -1,0 +1,321 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ns-space-6, 1.5rem);
+  width: 100%;
+}
+
+.controlBar {
+  display: flex;
+  justifyContent: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ns-space-3, 0.75rem);
+  padding: var(--ns-space-3, 0.75rem) var(--ns-space-4, 1rem);
+  background-color: var(--ns-color-surface, #ffffff);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  border: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+}
+
+.controlGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-2, 0.5rem);
+}
+
+.controlLabel {
+  font-size: var(--ns-font-size-sm, 0.875rem);
+  font-weight: 700;
+  color: var(--ns-color-text, #262626);
+}
+
+.cardFullWidth {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cardHeader {
+  padding: var(--ns-space-3, 0.75rem) var(--ns-space-5, 1.25rem);
+  border-bottom: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ns-space-3, 0.75rem);
+  background-color: var(--ns-color-surface, #ffffff);
+}
+
+.headerTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-2, 0.5rem);
+}
+
+.headerTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ns-color-text, #262626);
+}
+
+.canvas2DContainer {
+  width: 100%;
+  height: 540px;
+  background-color: #050608;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas3DContainer {
+  width: 100%;
+  height: 580px;
+  background-color: #06070a;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvasElement {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.loadingOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.72);
+  z-index: 10;
+  color: var(--ns-color-text-inverse, #ffffff);
+  gap: var(--ns-space-3, 0.75rem);
+}
+
+.uqContourOverlay {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  background-color: rgba(10, 10, 15, 0.86);
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-3, 0.75rem);
+  border-radius: var(--ns-radius-sm, 0.25rem);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ns-space-1, 0.25rem);
+  font-size: var(--ns-font-size-xs, 0.75rem);
+  color: #eeeeee;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.legendBar {
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-5, 1.25rem);
+  background-color: var(--ns-color-surface-subtle, #f9f9f9);
+  border-top: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+  display: flex;
+  justify-content: space-around;
+  font-size: var(--ns-font-size-sm, 0.875rem);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-2, 0.5rem);
+}
+
+.legendDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legendDotET {
+  background-color: #ffe600;
+  box-shadow: 0 0 6px rgba(255, 230, 0, 0.8);
+}
+
+.legendDotNCR {
+  background-color: #e53935;
+  box-shadow: 0 0 6px rgba(229, 57, 53, 0.8);
+}
+
+.legendDotED {
+  background-color: #1e88e5;
+  box-shadow: 0 0 6px rgba(30, 136, 229, 0.8);
+}
+
+.legendDotP05 {
+  background-color: #00e676;
+  box-shadow: 0 0 6px rgba(0, 230, 118, 0.8);
+}
+
+.legendDotP95 {
+  background-color: #ff9800;
+  box-shadow: 0 0 6px rgba(255, 152, 0, 0.8);
+}
+
+.overlay3DLegend {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background-color: rgba(10, 10, 15, 0.86);
+  padding: var(--ns-space-3, 0.75rem) var(--ns-space-4, 1rem);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ns-space-2, 0.5rem);
+  font-size: var(--ns-font-size-xs, 0.75rem);
+  color: #eeeeee;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.overlay3DControls {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  background-color: rgba(10, 10, 15, 0.9);
+  padding: var(--ns-space-3, 0.75rem) var(--ns-space-4, 1rem);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ns-space-2, 0.5rem);
+  font-size: var(--ns-font-size-sm, 0.875rem);
+  color: #eeeeee;
+  backdrop-filter: blur(6px);
+  z-index: 5;
+  min-width: 280px;
+}
+
+.controlRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sliderGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-2, 0.5rem);
+}
+
+.cardFooter {
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-5, 1.25rem);
+  background-color: var(--ns-color-surface-subtle, #f9f9f9);
+  border-top: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+  font-size: var(--ns-font-size-xs, 0.75rem);
+  color: var(--ns-color-text-muted, #737373);
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--ns-space-4, 1rem);
+  margin-bottom: var(--ns-space-5, 1.25rem);
+}
+
+.metricCard {
+  padding: var(--ns-space-4, 1rem);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  border: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+}
+
+.metricCardWT {
+  border-color: #bbdefb;
+  background-color: #f0f7ff;
+}
+
+.metricCardTC {
+  border-color: #ffcdd2;
+  background-color: #fff2f2;
+}
+
+.metricCardET {
+  border-color: #fff9c4;
+  background-color: #fffde7;
+}
+
+.metricCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--ns-space-2, 0.5rem);
+}
+
+.metricValue {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.metricMeta {
+  font-size: var(--ns-font-size-sm, 0.875rem);
+  color: var(--ns-color-text-muted, #737373);
+  margin-top: var(--ns-space-1, 0.25rem);
+}
+
+.calibrationMeta {
+  font-size: var(--ns-font-size-sm, 0.875rem);
+  color: var(--ns-color-text-muted, #737373);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-space-4, 1rem);
+  padding-top: var(--ns-space-3, 0.75rem);
+  border-top: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+}
+
+.contourSelectorGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-2, 0.5rem);
+}
+
+.segmentedButtons {
+  display: flex;
+  gap: 4px;
+  background-color: var(--ns-color-surface-muted, #f1f1f1);
+  padding: 3px;
+  border-radius: var(--ns-radius-sm, 0.25rem);
+}
+
+.legendBarExtended {
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-5, 1.25rem);
+  background-color: var(--ns-color-surface-subtle, #f9f9f9);
+  border-top: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ns-space-3, 0.75rem);
+  font-size: var(--ns-font-size-sm, 0.875rem);
+}
+
+.legendGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-4, 1rem);
+  flex-wrap: wrap;
+}
+
+.lineIndicator {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.lineIndicatorDashed {
+  height: 0;
+  border-top: 3px dashed;
+  border-radius: 0;
+}
+
+
+
