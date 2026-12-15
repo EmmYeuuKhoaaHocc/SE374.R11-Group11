@@ -1,146 +1,114 @@
 using HospitalCore.Api.Endpoints;
 using HospitalCore.Api.Middleware;
 using HospitalCore.Application;
-using HospitalCore.Application.Common.Interfaces.Security;
 using HospitalCore.Domain.Entities;
-using HospitalCore.Domain.Enums;
 using HospitalCore.Infrastructure;
 using HospitalCore.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Configure Kestrel and Form Limits for Large 3D NIfTI MRI Volumes (Up to 500 MB)
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 524_288_000; // 500 MB
+});
+
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+{
+    options.ValueLengthLimit = int.MaxValue;
+    options.MultipartBodyLengthLimit = 524_288_000; // 500 MB
+    options.MultipartHeadersLengthLimit = int.MaxValue;
+});
+
+// 1. Add Application and Infrastructure Services (Clean Architecture)
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = SessionCookieDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = SessionCookieDefaults.AuthenticationScheme;
-    options.DefaultForbidScheme = SessionCookieDefaults.AuthenticationScheme;
-})
-.AddScheme<AuthenticationSchemeOptions, SessionCookieAuthenticationHandler>(
-    SessionCookieDefaults.AuthenticationScheme,
-    _ => { });
-
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy(AppAuthorizationPolicies.RequireDoctor, policy =>
-        policy.RequireRole(
-            UserRole.DOCTOR_USER.ToString(),
-            UserRole.HOSPITAL_ADMIN.ToString(),
-            UserRole.MOH_ADMIN.ToString()));
-
-    options.AddPolicy(AppAuthorizationPolicies.RequireHospitalAdmin, policy =>
-        policy.RequireRole(
-            UserRole.HOSPITAL_ADMIN.ToString(),
-            UserRole.MOH_ADMIN.ToString()));
-
-    options.AddPolicy(AppAuthorizationPolicies.RequireMohAdmin, policy =>
-        policy.RequireRole(UserRole.MOH_ADMIN.ToString()));
-});
-
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
-if (allowedOrigins == null || allowedOrigins.Length == 0)
-{
-    var fallbackOrigin = builder.Configuration["Frontend:Url"] ?? "http://localhost:3000";
-    allowedOrigins = new[] { fallbackOrigin.TrimEnd('/') };
-}
-
+// 2. Configure CORS for Frontend Integration
 builder.Services.AddCors(options =>
 {
-    options.AddDefaultPolicy(policy =>
+    options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins(allowedOrigins)
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+        policy.WithOrigins("http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:3000", "http://127.0.0.1:5173")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
 
-builder.Services.AddOpenApi();
-
 var app = builder.Build();
 
+// 3. Configure HTTP Request Pipeline
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
+app.UseCors("AllowFrontend");
+app.UseMiddleware<SessionAuthenticationMiddleware>();
 
-if (app.Environment.IsDevelopment())
+// 4. Map Minimal API Endpoints automatically
+var endpointTypes = typeof(Program).Assembly.GetTypes()
+    .Where(t => typeof(IEndpoint).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract);
+
+foreach (var type in endpointTypes)
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
-    await EnsureDevelopmentDatabaseSeededAsync(app.Services);
+    var endpoint = (IEndpoint)Activator.CreateInstance(type)!;
+    endpoint.MapEndpoint(app);
 }
 
-app.UseCors();
-app.UseMiddleware<SessionAuthenticationMiddleware>();
-app.UseAuthentication();
-app.UseAuthorization();
+// 5. Health Check & Root Ping
+app.MapGet("/", () => Results.Ok(new
+{
+    service = "HospitalCore.Api",
+    version = "1.0.0-net10",
+    status = "Healthy",
+    architecture = "Clean Architecture Monolith (BFF + Clinical Core)",
+    timestamp = DateTimeOffset.UtcNow
+})).WithTags("Health");
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy", service = "backend" }))
-    .AllowAnonymous();
+// 6. Database Initialization & Essential Seeding for Development
+try
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<HospitalDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-new AuthEndpoints().MapEndpoints(app);
+    // Attempt to apply migrations in PostgreSQL
+    if (dbContext.Database.CanConnect())
+    {
+        // If database was previously populated with EnsureCreated(), baseline the initial migration
+        const string baselineSql = """
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.tables 
+                    WHERE table_schema = 'public' AND table_name = 'hospitals'
+                ) THEN
+                    CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+                        "MigrationId" character varying(150) NOT NULL,
+                        "ProductVersion" character varying(32) NOT NULL,
+                        CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
+                    );
+                    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                    VALUES ('20261109080106_InitialCreate', '10.0.12')
+                    ON CONFLICT ("MigrationId") DO NOTHING;
+                END IF;
+            END $$;
+            """;
+
+        dbContext.Database.ExecuteSqlRaw(baselineSql);
+
+        logger.LogInformation("Database connected. Applying EF Core migrations...");
+        dbContext.Database.Migrate();
+
+    }
+    else
+    {
+        logger.LogWarning("PostgreSQL database is currently offline or unreachable. Skipping automatic schema creation.");
+    }
+}
+catch (Exception ex)
+{
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    logger.LogWarning(ex, "Could not initialize database on startup. Ensure PostgreSQL container is running.");
+}
 
 app.Run();
-
-static async Task EnsureDevelopmentDatabaseSeededAsync(IServiceProvider services)
-{
-    await using var scope = services.CreateAsyncScope();
-    var dbContext = scope.ServiceProvider.GetRequiredService<HospitalDbContext>();
-
-    if (dbContext.Database.IsRelational())
-    {
-        await dbContext.Database.MigrateAsync();
-    }
-
-    var hospital = await dbContext.Hospitals.FirstOrDefaultAsync(h => h.MaCskcb == "79024");
-    if (hospital == null)
-    {
-        hospital = new Hospital(
-            "79024",
-            "Benh vien Cho Ray",
-            "201B Nguyen Chi Thanh, Phuong 12, Quan 5, TP. Ho Chi Minh",
-            isActive: true);
-        await dbContext.Hospitals.AddAsync(hospital);
-        await dbContext.SaveChangesAsync();
-    }
-
-    await SeedDevUserIfMissingAsync(
-        dbContext,
-        "001200055555",
-        "BS. NGUYỄN VĂN ĐỨC",
-        UserRole.HOSPITAL_ADMIN,
-        hospital.Id,
-        "003344/BYT-CCHN");
-
-    await SeedDevUserIfMissingAsync(
-        dbContext,
-        "001200044444",
-        "BS. VŨ THỊ HƯƠNG",
-        UserRole.MOH_ADMIN,
-        hospital.Id,
-        "007788/BYT-CCHN");
-}
-
-static async Task SeedDevUserIfMissingAsync(
-    HospitalDbContext dbContext,
-    string cccd,
-    string fullName,
-    UserRole role,
-    Guid hospitalId,
-    string maCchn)
-{
-    var exists = await dbContext.Users.AnyAsync(u => u.Cccd == cccd);
-    if (exists)
-    {
-        return;
-    }
-
-    var user = new User(cccd, fullName, role, hospitalId, maCchn, isActive: true);
-    await dbContext.Users.AddAsync(user);
-    await dbContext.SaveChangesAsync();
-}
-
-public partial class Program;
