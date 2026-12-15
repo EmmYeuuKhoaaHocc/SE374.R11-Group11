@@ -1,84 +1,167 @@
-import { LanguageSwitcher, useTranslation } from "@neuroscan/i18n";
+import { type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+import { useTranslation, LanguageSwitcher } from "@neuroscan/i18n";
 import { Badge, Button } from "@neuroscan/ui";
-import { Activity, Building2, LogOut, UserCheck } from "lucide-react";
-import { Link, Outlet } from "react-router";
 import { useCurrentUser } from "../../features/auth/hooks/useCurrentUser";
 import { useLogout } from "../../features/auth/hooks/useLogout";
-import { formatHospitalLabel, formatRoleLabel } from "../../features/auth/utils/user-display";
 
-export function AppLayout() {
+export interface AppLayoutProps {
+  children?: ReactNode;
+}
+
+export function AppLayout({ children }: AppLayoutProps) {
   const { t } = useTranslation();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
+  const location = useLocation();
 
-  const roleLabel = formatRoleLabel(t, user?.role);
-  const hospitalBadgeLabel = formatHospitalLabel(user, t("portal.hospitalFallback"));
+  const isHospitalAdmin = user?.role === "HOSPITAL_ADMIN";
+  const hospitalLabel = user?.hospitalName
+    ? `${user.hospitalName} (${user.maCskcb || ""})`
+    : user?.maCskcb || "NeuroScan Hospital";
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", backgroundColor: "#f8fafc" }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        backgroundColor: "var(--ns-color-bg, #f9f9f9)",
+      }}
+    >
+      {/* Top Application Header */}
       <header
         style={{
-          backgroundColor: "#ffffff",
-          borderBottom: "1px solid #e2e8f0",
-          padding: "0.75rem 1.5rem",
           display: "flex",
-          alignItems: "center",
           justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "1rem",
+          alignItems: "center",
+          padding: "16px 32px",
+          backgroundColor: "var(--ns-color-surface, #ffffff)",
+          borderBottom: "1px solid var(--ns-color-surface-hover, #e7e7e7)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
-          <Link to="/" style={{ display: "flex", alignItems: "center", gap: "0.625rem", textDecoration: "none", color: "#0f172a" }}>
-            <Activity size={24} color="#0284c7" />
-            <div>
-              <div style={{ fontWeight: 700, fontSize: "1.0625rem", lineHeight: 1.2 }}>{t("portal.brand")}</div>
-              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>{t("portal.portalTitle")}</div>
-            </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <Link
+            to={isHospitalAdmin && !user?.hospitalIsActive ? "/hospital-admin" : "/"}
+            style={{
+              textDecoration: "none",
+              color: "inherit",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>
+              NeuroScan Medical
+            </span>
           </Link>
 
-          <Badge tone="info" style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-            <Building2 size={14} />
-            <span>{hospitalBadgeLabel}</span>
+          <Badge tone={user?.hospitalIsActive ? "info" : "warning"}>
+            {hospitalLabel}
           </Badge>
+
+          {user && (
+            <nav style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: 8 }}>
+              {user.hospitalIsActive && (
+                <>
+                  <Link
+                    to="/"
+                    style={{
+                      textDecoration: "none",
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      fontSize: "0.875rem",
+                      fontWeight: location.pathname === "/" ? 600 : 500,
+                      backgroundColor: location.pathname === "/" ? "#eff6ff" : "transparent",
+                      color: location.pathname === "/" ? "#1d4ed8" : "#525252",
+                    }}
+                  >
+                    {t("features.hospitalAdmin.clinicalNavLabel", "Ca bệnh Lâm sàng")}
+                  </Link>
+                  <Link
+                    to="/reviews"
+                    style={{
+                      textDecoration: "none",
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      fontSize: "0.875rem",
+                      fontWeight: location.pathname === "/reviews" ? 600 : 500,
+                      backgroundColor: location.pathname === "/reviews" ? "#eff6ff" : "transparent",
+                      color: location.pathname === "/reviews" ? "#1d4ed8" : "#525252",
+                    }}
+                  >
+                    {t("features.submissions.navLabel", "Duyệt & Nộp Phân vùng")}
+                  </Link>
+                  <Link
+                    to="/models"
+                    style={{
+                      textDecoration: "none",
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      fontSize: "0.875rem",
+                      fontWeight: location.pathname === "/models" ? 600 : 500,
+                      backgroundColor: location.pathname === "/models" ? "#eff6ff" : "transparent",
+                      color: location.pathname === "/models" ? "#1d4ed8" : "#525252",
+                    }}
+                  >
+                    {t("features.submissions.modelsNavLabel", "Mô hình AI")}
+                  </Link>
+                </>
+              )}
+              {isHospitalAdmin && (
+                <Link
+                  to="/hospital-admin"
+                  style={{
+                    textDecoration: "none",
+                    padding: "6px 12px",
+                    borderRadius: 6,
+                    fontSize: "0.875rem",
+                    fontWeight: location.pathname === "/hospital-admin" ? 600 : 500,
+                    backgroundColor: location.pathname === "/hospital-admin" ? "#eff6ff" : "transparent",
+                    color: location.pathname === "/hospital-admin" ? "#1d4ed8" : "#525252",
+                  }}
+                >
+                  {t("features.hospitalAdmin.navLabel", "Quản trị Bệnh viện")}
+                </Link>
+              )}
+            </nav>
+          )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-          <LanguageSwitcher />
-          {user ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", borderLeft: "1px solid #e2e8f0", paddingLeft: "0.75rem" }}>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "#0f172a", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.4rem" }}>
-                  <UserCheck size={14} color="#059669" />
-                  <span>{user.fullName}</span>
-                  {roleLabel ? <Badge tone="neutral">{roleLabel}</Badge> : null}
-                </div>
-                {user.maCchn ? (
-                  <div style={{ fontSize: "0.75rem", color: "#64748b", fontFamily: "monospace" }}>
-                    CCHN: {user.maCchn}
-                  </div>
-                ) : null}
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          {user && (
+            <div style={{ textAlign: "right", marginRight: 8 }}>
+              <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>
+                {user.fullName}
               </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={logoutMutation.isPending}
-                onClick={() => logoutMutation.mutate()}
-                title={t("portal.signOut")}
+              <div
+                style={{
+                  fontSize: "0.8rem",
+                  color: "var(--ns-color-text-muted, #737373)",
+                }}
               >
-                <LogOut size={15} />
-                <span style={{ marginLeft: "0.35rem" }}>
-                  {logoutMutation.isPending ? t("portal.signingOut") : t("portal.signOut")}
-                </span>
-              </Button>
+                {user.maChucDanh ? `${user.maChucDanh} • ` : ""}
+                CCHN: {user.maCchn || "N/A"}
+              </div>
             </div>
-          ) : null}
+          )}
+
+          <LanguageSwitcher />
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+          >
+            {t("features.auth.logout")}
+          </Button>
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: "72rem", width: "100%", margin: "0 auto", padding: "1.5rem" }}>
-        <Outlet />
+      {/* Main Container */}
+      <main style={{ flex: 1, padding: "32px 24px", maxWidth: 1200, width: "100%", margin: "0 auto" }}>
+        {children}
       </main>
     </div>
   );

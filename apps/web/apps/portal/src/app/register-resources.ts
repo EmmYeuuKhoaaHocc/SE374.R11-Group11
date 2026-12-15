@@ -23,3 +23,4 @@ export const resourceRegistrations = Object.entries(modules).map(
 ) satisfies ResourceRegistration[];
 
 registerResources(resourceRegistrations);
+

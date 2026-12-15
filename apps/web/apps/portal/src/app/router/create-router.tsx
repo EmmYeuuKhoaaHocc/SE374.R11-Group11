@@ -1,9 +1,12 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { AuthGuard } from "../../features/auth/components/AuthGuard";
-import { AuthCallbackPage } from "../../features/auth/pages/AuthCallbackPage";
 import { LoginPage } from "../../features/auth/pages/LoginPage";
-import { AppLayout } from "../components/AppLayout";
-import { AuthHomePage } from "../pages/AuthHomePage";
+import { AuthCallbackPage } from "../../features/auth/pages/AuthCallbackPage";
+import { DashboardPage } from "../../features/cases/pages/DashboardPage";
+import { CaseDetailPage } from "../../features/cases/pages/CaseDetailPage";
+import { HospitalAdminPage } from "../../features/hospital-admin/pages/HospitalAdminPage";
+import { SubmissionsAndReviewsPage } from "../../features/submissions/pages/SubmissionsAndReviewsPage";
+import { ModelsAuditPage } from "../../features/submissions/pages/ModelsAuditPage";
 
 export const router = createBrowserRouter([
   {
@@ -15,21 +18,28 @@ export const router = createBrowserRouter([
     element: <AuthCallbackPage />,
   },
   {
-    path: "/",
-    element: (
-      <AuthGuard>
-        <AppLayout />
-      </AuthGuard>
-    ),
+    element: <AuthGuard />,
     children: [
       {
-        index: true,
-        element: <AuthHomePage />,
+        path: "/",
+        element: <DashboardPage />,
+      },
+      {
+        path: "/cases/:id",
+        element: <CaseDetailPage />,
+      },
+      {
+        path: "/hospital-admin",
+        element: <HospitalAdminPage />,
+      },
+      {
+        path: "/reviews",
+        element: <SubmissionsAndReviewsPage />,
+      },
+      {
+        path: "/models",
+        element: <ModelsAuditPage />,
       },
     ],
-  },
-  {
-    path: "*",
-    element: <Navigate to="/" replace />,
   },
 ]);
