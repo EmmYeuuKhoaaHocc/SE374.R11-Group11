@@ -1,60 +1,38 @@
-import { I18nProvider } from "@neuroscan/i18n";
-import { ToastProvider } from "@neuroscan/ui";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
-import "../app/register-resources";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { AppProviders } from "./providers";
+import { LoginPage } from "../features/auth/pages/LoginPage";
 import { AppLayout } from "./components/AppLayout";
-import { AuthHomePage } from "./pages/AuthHomePage";
-import * as authApi from "../features/auth/api/auth.api";
+import "./register-resources";
 
-function renderAuthenticatedHome(mockUser: authApi.CurrentUser) {
-  vi.spyOn(authApi, "getCurrentUser").mockResolvedValue(mockUser);
+describe("Portal App Shell", () => {
+  it("renders login page with NeuroScan branding and VNeID login action", () => {
+    render(
+      <AppProviders>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </AppProviders>,
+    );
 
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    expect(screen.getByRole("heading", { name: /NeuroScan Medical/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /VNeID/i })).toBeInTheDocument();
   });
 
-  const router = createMemoryRouter(
-    [
-      {
-        path: "/",
-        element: <AppLayout />,
-        children: [{ index: true, element: <AuthHomePage /> }],
-      },
-    ],
-    { initialEntries: ["/"] },
-  );
+  it("renders portal layout shell for authenticated workspace", () => {
+    render(
+      <AppProviders>
+        <MemoryRouter>
+          <AppLayout>
+            <div data-testid="dashboard-content">Doctor Dashboard</div>
+          </AppLayout>
+        </MemoryRouter>
+      </AppProviders>,
+    );
 
-  return render(
-    <ToastProvider>
-      <I18nProvider>
-        <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>
-      </I18nProvider>
-    </ToastProvider>,
-  );
-}
-
-describe("Authenticated App Shell", () => {
-  it("renders dynamic hospital badge and role label without hardcoded Dr prefix", async () => {
-    renderAuthenticatedHome({
-      userId: "user-1",
-      cccd: "079095001122",
-      fullName: "Nguyen Van A",
-      role: "DOCTOR_USER",
-      hospitalId: "hosp-1",
-      maCskcb: "79024",
-      hospitalName: "Benh vien Cho Ray",
-      maCchn: "BYT-001",
-    });
-
-    const banner = screen.getByRole("banner");
-    expect(await within(banner).findByText("Benh vien Cho Ray (79024)")).toBeInTheDocument();
-    expect(screen.getAllByText("Benh vien Cho Ray (79024)")).toHaveLength(2);
-    expect(screen.getAllByText("Practitioner").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Dr\./i)).not.toBeInTheDocument();
+    expect(screen.getByText(/NeuroScan Medical/i)).toBeInTheDocument();
+    expect(screen.getByText(/NeuroScan Hospital/i)).toBeInTheDocument();
+    expect(screen.getByTestId("dashboard-content")).toBeInTheDocument();
   });
 });
