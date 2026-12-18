@@ -1,0 +1,139 @@
+.wideDialog {
+  width: min(96vw, 1280px);
+  max-width: 1280px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--ns-color-bg, #f8fafc);
+  border: 1px solid var(--ns-color-border, #e2e8f0);
+}
+
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 22px;
+  background-color: var(--ns-color-border, #cbd5e1);
+  margin: 0 2px;
+}
+
+.canvasShell {
+  width: 100%;
+  height: clamp(420px, 56vh, 600px);
+  background-color: #0b0f17;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #1e293b;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.canvasMouseMode {
+  cursor: grab;
+}
+
+.canvasDrawMode {
+  cursor: crosshair;
+}
+
+.axisGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .axisGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.axisCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: var(--ns-color-bg, #f8fafc);
+  border: 1px solid var(--ns-color-border, #e2e8f0);
+}
+
+.axisCardActive {
+  border-color: #2563eb;
+  background-color: #eff6ff;
+}
+
+.axisHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.axisCounter {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.axisControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.axisSlider {
+  flex: 1;
+  min-width: 80px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.axisNumberInput {
+  width: 58px;
+  padding: 2px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-align: center;
+}
+
+.loadingOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 23, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #f8fafc;
+  font-size: 0.9rem;
+}
+
+.colorSwatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
