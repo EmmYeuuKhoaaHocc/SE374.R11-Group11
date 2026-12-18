@@ -1,0 +1,132 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ns-space-4, 1rem);
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ns-space-3, 0.75rem);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ns-color-text, #262626);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: var(--ns-font-size-xs, 0.75rem);
+  color: var(--ns-color-text-muted, #737373);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ns-space-3, 0.75rem);
+}
+
+.segmentedWrapper {
+  display: flex;
+  gap: 4px;
+  background-color: var(--ns-color-surface-muted, #f1f1f1);
+  padding: 3px;
+  border-radius: var(--ns-radius-sm, 0.25rem);
+}
+
+.chartBox {
+  position: relative;
+  background-color: var(--ns-color-surface, #ffffff);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  border: 1px solid var(--ns-color-border-subtle, #e7e7e7);
+  padding: var(--ns-space-3, 0.75rem);
+  overflow: hidden;
+}
+
+.svgElement {
+  width: 100%;
+  height: auto;
+  display: block;
+  user-select: none;
+}
+
+.tooltip {
+  position: absolute;
+  background-color: rgba(24, 24, 28, 0.95);
+  color: #ffffff;
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-3, 0.75rem);
+  border-radius: var(--ns-radius-md, 0.5rem);
+  font-size: var(--ns-font-size-xs, 0.75rem);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 30;
+  min-width: 210px;
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.tooltipHeader {
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tooltipList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tooltipRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tooltipRegionName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.tooltipRegionDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.tooltipValues {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.legendGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-space-3, 0.75rem);
+}
+
+.summaryCard {
+  flex: 1 1 240px;
+  padding: var(--ns-space-2, 0.5rem) var(--ns-space-3, 0.75rem);
+  border-radius: var(--ns-radius-sm, 0.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+

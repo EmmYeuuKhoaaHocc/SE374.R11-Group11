@@ -11,7 +11,7 @@ import numpy as np
 from scipy import ndimage
 import torch
 
-from manager import ModelManager, enable_mc_dropout
+from .manager import ModelManager, enable_mc_dropout
 from .config import settings
 from .model import ResidualUNet3D
 from .calibration import calibration_manager
