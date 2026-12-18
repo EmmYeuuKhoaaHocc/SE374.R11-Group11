@@ -10,39 +10,39 @@ public class HospitalConfiguration : IEntityTypeConfiguration<Hospital>
     {
         builder.ToTable("hospitals");
 
-        builder.HasKey(x => x.Id);
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.HasKey(h => h.Id);
+        builder.Property(h => h.Id).HasColumnName("id");
 
-        builder.Property(x => x.MaCskcb)
+        builder.Property(h => h.MaCskcb)
             .HasColumnName("ma_cskcb")
             .HasMaxLength(20)
             .IsRequired();
 
-        builder.HasIndex(x => x.MaCskcb)
-            .IsUnique()
-            .HasDatabaseName("ix_hospitals_ma_cskcb");
+        builder.HasIndex(h => h.MaCskcb).IsUnique();
 
-        builder.Property(x => x.Name)
+        builder.Property(h => h.Name)
             .HasColumnName("name")
             .HasMaxLength(255)
             .IsRequired();
 
-        builder.Property(x => x.Address)
+        builder.Property(h => h.Address)
             .HasColumnName("address")
-            .HasMaxLength(500)
             .IsRequired();
 
-        builder.Property(x => x.IsActive)
+        builder.Property(h => h.IsActive)
             .HasColumnName("is_active")
             .HasDefaultValue(true)
             .IsRequired();
 
-        builder.Property(x => x.CreatedAt)
+        builder.Property(h => h.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();
 
-        builder.Property(x => x.UpdatedAt)
+        builder.Property(h => h.UpdatedAt)
             .HasColumnName("updated_at")
             .IsRequired();
+
+        builder.Ignore(h => h.DomainEvents);
     }
 }
+

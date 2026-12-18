@@ -1,0 +1,113 @@
+.overlay {
+  position: fixed;
+  z-index: var(--ns-z-overlay);
+  inset: 0;
+  background: var(--ns-color-overlay);
+}
+
+.overlay[data-state="open"] { animation: confirmOverlayIn var(--ns-duration-normal) var(--ns-ease-standard); }
+.overlay[data-state="closed"] { animation: confirmOverlayOut var(--ns-duration-fast) var(--ns-ease-standard); }
+
+.content {
+  position: fixed;
+  z-index: var(--ns-z-overlay);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  inline-size: min(32rem, calc(100vw - var(--ns-space-8)));
+  max-block-size: calc(100vh - var(--ns-space-8));
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  gap: var(--ns-space-4);
+  border: 1px solid var(--ns-color-border);
+  border-radius: var(--ns-radius-md);
+  padding: var(--ns-space-6);
+  color: var(--ns-color-text);
+  background: var(--ns-color-surface);
+  box-shadow: var(--ns-shadow-lg);
+}
+
+.content[data-state="open"] {
+  animation: dialogIn var(--ns-duration-normal) var(--ns-ease-standard);
+}
+
+.content[data-state="closed"] {
+  animation: dialogOut var(--ns-duration-fast) var(--ns-ease-standard);
+}
+
+.title {
+  padding-inline-end: var(--ns-space-4);
+  font-size: var(--ns-font-size-xl);
+}
+
+.description {
+  margin-block-start: calc(var(--ns-space-4) * -1);
+  color: var(--ns-color-text-muted);
+}
+
+.body {
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ns-space-3);
+}
+
+.error {
+  margin: 0;
+  color: var(--ns-color-danger);
+  font-size: var(--ns-font-size-sm);
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes confirmOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirmOverlayOut { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes dialogOut {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -48%);
+  }
+}
+
+@media (max-width: 40rem) {
+  .content {
+    inline-size: calc(100vw - var(--ns-space-4));
+    max-block-size: calc(100vh - var(--ns-space-4));
+    padding: var(--ns-space-4);
+  }
+
+  .actions {
+    justify-content: stretch;
+  }
+
+  .actions > * {
+    flex: 1 1 10rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content[data-state="open"],
+  .content[data-state="closed"],
+  .overlay[data-state="open"],
+  .overlay[data-state="closed"] {
+    animation: none;
+  }
+}

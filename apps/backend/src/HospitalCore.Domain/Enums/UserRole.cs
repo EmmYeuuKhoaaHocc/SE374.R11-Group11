@@ -6,3 +6,4 @@ public enum UserRole
     HOSPITAL_ADMIN,
     DOCTOR_USER
 }
+

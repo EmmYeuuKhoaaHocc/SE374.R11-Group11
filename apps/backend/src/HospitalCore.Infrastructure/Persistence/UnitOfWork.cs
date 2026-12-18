@@ -1,5 +1,4 @@
 using HospitalCore.Application.Common.Interfaces.Repositories;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HospitalCore.Infrastructure.Persistence;
@@ -14,19 +13,14 @@ public class UnitOfWork : IUnitOfWork
         _context = context;
     }
 
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return _context.SaveChangesAsync(cancellationToken);
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
-        var isInMemory = string.Equals(
-            _context.Database.ProviderName,
-            "Microsoft.EntityFrameworkCore.InMemory",
-            StringComparison.Ordinal);
-
-        if (_currentTransaction != null || isInMemory || !_context.Database.IsRelational())
+        if (_currentTransaction != null)
         {
             return;
         }
@@ -43,11 +37,6 @@ public class UnitOfWork : IUnitOfWork
             {
                 await _currentTransaction.CommitAsync(cancellationToken);
             }
-        }
-        catch
-        {
-            await RollbackTransactionAsync(cancellationToken);
-            throw;
         }
         finally
         {
@@ -78,3 +67,4 @@ public class UnitOfWork : IUnitOfWork
         }
     }
 }
+

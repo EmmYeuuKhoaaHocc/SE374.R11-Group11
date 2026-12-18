@@ -1,52 +1,81 @@
-import axios, { AxiosHeaders, type AxiosInstance, type CreateAxiosDefaults } from "axios";
+import axios, { type AxiosInstance } from "axios";
 
-import { applyLanguageHeader, normalizeApiError } from "./api-error";
+import { normalizeApiError } from "./api-error";
 
-export interface ApiClientConfig extends CreateAxiosDefaults {
-  getLanguage?: () => string;
+export type ApiLanguage = "en-US" | "vi-VN";
+
+export interface ApiClientOptions {
+  baseURL: string;
+  timeoutMs?: number;
+  withCredentials?: boolean;
+  getLanguage?: () => ApiLanguage | undefined;
 }
 
-export function createApiClient(config: ApiClientConfig = {}): AxiosInstance {
-  const { getLanguage, ...axiosConfig } = config;
+export function createApiClient({
+  baseURL,
+  timeoutMs = 60000,
+  withCredentials = false,
+  getLanguage = () => "en-US",
+}: ApiClientOptions): AxiosInstance {
   const client = axios.create({
-    withCredentials: true,
-    ...axiosConfig,
+    baseURL,
+    timeout: timeoutMs,
+    withCredentials,
+    headers: {
+      Accept: "application/json",
+    },
   });
 
-  if (getLanguage) {
-    client.interceptors.request.use((requestConfig) => {
-      const headers = AxiosHeaders.from(requestConfig.headers);
-      applyLanguageHeader(headers, getLanguage());
-      requestConfig.headers = headers;
-      return requestConfig;
-    });
-  }
+  client.interceptors.request.use((config) => {
+    const language = getLanguage();
+    if (language) {
+      config.headers.set("Accept-Language", language);
+    }
 
+    return config;
+  });
+
+  // Standardized API error handling
   client.interceptors.response.use(
     (response) => response,
-    (error) => Promise.reject(normalizeApiError(error)),
+    (error: unknown) => {
+      return Promise.reject(normalizeApiError(error));
+    },
   );
 
   return client;
 }
 
-export {
-  ApiError,
-  isApiError,
-  normalizeApiError,
-  type ApiErrorKind,
-  type ApiErrorOptions,
-  type ApiErrorResponsePayload,
-} from "./api-error";
+// Public exports
+export { ApiError, normalizeApiError, toApiError } from "./api-error";
+
+export type { ApiErrorKind, ApiErrorOptions } from "./api-error";
+
 export { assertSuccess, unwrap } from "./response";
+
 export type { ApiResponse } from "./types/api-response";
+
 export type {
-  CursorPaginatedData,
   CursorPaginationMetadata,
   CursorPaginationParams,
+  CursorParams,
+  CursorPaginatedApiDataResponse,
+  CursorPaginatedApiMetadataResponse,
+  CursorPaginatedData,
+  CursorPaginatedResponse,
   InitialCursorPaginationParams,
+  PagePaginatedApiMetadataResponse,
+  PagePaginatedResponse,
   PaginatedData,
-  TablePaginatedData,
+  PaginatedApiDataResponse,
+  PaginatedApiMetadataResponse,
   TablePaginationMetadata,
   TablePaginationParams,
+  TablePaginatedApiDataResponse,
+  TablePaginatedApiMetadataResponse,
+  TablePaginatedData,
+  TablePaginatedResponse,
 } from "./types/pagination";
+
+// View As (support sessions)
+export * from "./support";

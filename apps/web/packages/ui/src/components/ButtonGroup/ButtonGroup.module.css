@@ -1,0 +1,24 @@
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ns-space-2);
+}
+
+.horizontal {
+  flex-direction: row;
+}
+
+.vertical {
+  flex-direction: column;
+}
+
+.root[data-align="start"] { align-items: flex-start; }
+.root[data-align="center"] { align-items: center; }
+.root[data-align="end"] { align-items: flex-end; }
+.root[data-align="stretch"] { align-items: stretch; }
+
+@media (max-width: 40rem) {
+  .horizontal {
+    row-gap: var(--ns-space-2);
+  }
+}

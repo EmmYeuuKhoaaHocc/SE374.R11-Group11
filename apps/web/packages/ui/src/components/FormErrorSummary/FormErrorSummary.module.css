@@ -1,0 +1,41 @@
+.root {
+  padding: var(--ns-space-4);
+  color: var(--ns-color-danger);
+  background: var(--ns-color-danger-soft);
+  border: 1px solid var(--ns-color-danger);
+  border-radius: var(--ns-radius-md);
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--ns-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.heading {
+  margin: 0 0 var(--ns-space-2);
+  color: var(--ns-color-text);
+  font-size: var(--ns-font-size-md);
+}
+
+.list {
+  display: grid;
+  gap: var(--ns-space-1);
+  margin: 0;
+  padding-inline-start: var(--ns-space-5);
+}
+
+.link,
+.button {
+  color: var(--ns-color-danger);
+  font: inherit;
+  font-weight: var(--ns-font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.button {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}

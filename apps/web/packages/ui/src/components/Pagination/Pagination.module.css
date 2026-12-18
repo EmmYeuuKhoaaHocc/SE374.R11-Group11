@@ -1,0 +1,62 @@
+.root {
+  display: block;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.control,
+.page {
+  min-block-size: var(--ns-control-height-sm);
+  min-inline-size: var(--ns-control-height-sm);
+  border: 1px solid transparent;
+  border-radius: var(--ns-radius-sm);
+  padding-inline: var(--ns-space-2);
+  color: var(--ns-color-text);
+  background: var(--ns-color-surface);
+  font-size: var(--ns-font-size-sm);
+}
+
+.control:hover:not(:disabled),
+.page:hover:not(:disabled) {
+  background: var(--ns-color-surface-muted);
+}
+
+.control:focus-visible,
+.page:focus-visible {
+  outline: 2px solid var(--ns-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.control:disabled,
+.page:disabled {
+  cursor: not-allowed;
+  color: var(--ns-color-disabled-text);
+  background: var(--ns-color-disabled-surface);
+  border-color: var(--ns-color-disabled-border);
+}
+
+.current {
+  border-color: var(--ns-color-border);
+  color: var(--ns-color-on-primary);
+  background: var(--ns-color-primary);
+  font-weight: var(--ns-font-weight-semibold);
+}
+
+.control,
+.page { transition: background-color var(--ns-duration-fast) var(--ns-ease-standard), border-color var(--ns-duration-fast) var(--ns-ease-standard), color var(--ns-duration-fast) var(--ns-ease-standard); }
+
+.current:hover:not(:disabled) { color: var(--ns-color-on-primary); background: var(--ns-color-primary-hover); }
+
+.ellipsis {
+  min-inline-size: 2rem;
+  color: var(--ns-color-text-muted);
+  text-align: center;
+}

@@ -37,6 +37,12 @@ public record PractitionerVerificationDto
     [JsonPropertyName("ho_va_ten")]
     public string HoVaTen { get; init; } = string.Empty;
 
+    [JsonPropertyName("ma_chuc_danh")]
+    public string? MaChucDanh { get; init; }
+
+    [JsonPropertyName("ten_chuc_danh")]
+    public string? TenChucDanh { get; init; }
+
     [JsonPropertyName("ma_cskcb_cong_tac")]
     public string MaCskcbCongTac { get; init; } = string.Empty;
 
@@ -66,5 +72,6 @@ public interface IMockGovCitizenClient
 {
     Task<CitizenVerificationDto?> GetCitizenByCccdAsync(string cccd, CancellationToken ct = default);
     Task<PractitionerVerificationDto?> GetPractitionerByCchnAsync(string cchn, CancellationToken ct = default);
+    Task<IReadOnlyList<PractitionerVerificationDto>> GetPractitionersByFacilityAsync(string maCskcb, CancellationToken ct = default);
     Task<FacilityVerificationDto?> GetFacilityByCodeAsync(string maBv, CancellationToken ct = default);
 }

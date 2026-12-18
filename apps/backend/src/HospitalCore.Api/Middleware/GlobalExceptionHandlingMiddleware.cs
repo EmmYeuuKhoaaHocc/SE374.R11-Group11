@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using HospitalCore.Application.Common.Exceptions;
 using HospitalCore.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
@@ -8,16 +10,11 @@ public class GlobalExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionHandlingMiddleware> _logger;
-    private readonly IHostEnvironment _environment;
 
-    public GlobalExceptionHandlingMiddleware(
-        RequestDelegate next,
-        ILogger<GlobalExceptionHandlingMiddleware> logger,
-        IHostEnvironment environment)
+    public GlobalExceptionHandlingMiddleware(RequestDelegate next, ILogger<GlobalExceptionHandlingMiddleware> logger)
     {
         _next = next;
         _logger = logger;
-        _environment = environment;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -28,88 +25,111 @@ public class GlobalExceptionHandlingMiddleware
         }
         catch (Exception ex)
         {
-            if (context.Response.HasStarted)
-            {
-                _logger.LogWarning(ex, "Unhandled exception occurred after response started.");
-                throw;
-            }
-
-            await WriteProblemDetailsAsync(context, ex);
+            await HandleExceptionAsync(context, ex);
         }
     }
 
-    private async Task WriteProblemDetailsAsync(HttpContext context, Exception exception)
+    private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        ProblemDetails problem;
-        switch (exception)
+        if (exception is OperationCanceledException || context.RequestAborted.IsCancellationRequested)
         {
-            case ApplicationValidationException validationEx:
-                problem = new ProblemDetails
-                {
-                    Status = StatusCodes.Status400BadRequest,
-                    Title = "Validation Failed",
-                    Detail = validationEx.Message
-                };
-                problem.Extensions["code"] = "VALIDATION_ERROR";
-                problem.Extensions["errors"] = validationEx.Errors;
-                break;
+            _logger.LogInformation("Request was canceled by the client.");
+            return;
+        }
 
-            case DomainValidationException domainEx:
-                problem = new ProblemDetails
-                {
-                    Status = StatusCodes.Status400BadRequest,
-                    Title = "Domain Validation Failed",
-                    Detail = domainEx.Message
-                };
-                problem.Extensions["code"] = "DOMAIN_VALIDATION_ERROR";
-                break;
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning("Response has already started, cannot write error response for: {Message}", exception.Message);
+            return;
+        }
 
-            case HospitalNotActiveException hospitalEx:
-                problem = new ProblemDetails
-                {
-                    Status = StatusCodes.Status403Forbidden,
-                    Title = "Hospital Not Onboarded",
-                    Detail = hospitalEx.Message
-                };
-                problem.Extensions["code"] = "HOSPITAL_NOT_ONBOARDED";
-                break;
+        context.Response.ContentType = "application/problem+json";
 
-            case PermissionDeniedException permissionEx:
-                problem = new ProblemDetails
+        var (statusCode, problemDetails) = exception switch
+        {
+            ApplicationValidationException valEx => (
+                HttpStatusCode.BadRequest,
+                new ProblemDetails
                 {
-                    Status = StatusCodes.Status403Forbidden,
+                    Status = (int)HttpStatusCode.BadRequest,
+                    Title = "Validation Failure",
+                    Detail = valEx.Message,
+                    Extensions = { ["errors"] = valEx.Errors }
+                }),
+
+            PermissionDeniedException permEx => (
+                HttpStatusCode.Forbidden,
+                new ProblemDetails
+                {
+                    Status = (int)HttpStatusCode.Forbidden,
                     Title = "Permission Denied",
-                    Detail = permissionEx.Message
-                };
-                problem.Extensions["code"] = permissionEx.Code;
-                break;
+                    Detail = permEx.Message,
+                    Extensions = { ["code"] = permEx.Code }
+                }),
 
-            case NotFoundException notFoundEx:
-                problem = new ProblemDetails
+            UnauthorizedAccessException unauthEx => (
+                HttpStatusCode.Forbidden,
+                new ProblemDetails
                 {
-                    Status = StatusCodes.Status404NotFound,
+                    Status = (int)HttpStatusCode.Forbidden,
+                    Title = "Access Forbidden",
+                    Detail = unauthEx.Message
+                }),
+
+            HospitalNotActiveException hospEx => (
+                HttpStatusCode.PreconditionFailed,
+                new ProblemDetails
+                {
+                    Status = (int)HttpStatusCode.PreconditionFailed,
+                    Title = "Hospital Not Active",
+                    Detail = hospEx.Message,
+                    Extensions =
+                    {
+                        ["code"] = "HOSPITAL_NOT_ONBOARDED",
+                        ["ma_cskcb"] = hospEx.MaCskcb
+                    }
+                }),
+
+            DomainValidationException domEx => (
+                HttpStatusCode.UnprocessableEntity,
+                new ProblemDetails
+                {
+                    Status = (int)HttpStatusCode.UnprocessableEntity,
+                    Title = "Domain Invariant Violation",
+                    Detail = domEx.Message
+                }),
+
+            NotFoundException notFoundEx => (
+                HttpStatusCode.NotFound,
+                new ProblemDetails
+                {
+                    Status = (int)HttpStatusCode.NotFound,
                     Title = "Resource Not Found",
                     Detail = notFoundEx.Message
-                };
-                problem.Extensions["code"] = "NOT_FOUND";
-                break;
+                }),
 
-            default:
-                _logger.LogError(exception, "Unhandled exception caught by GlobalExceptionHandlingMiddleware.");
-                problem = new ProblemDetails
+            _ => (
+                HttpStatusCode.InternalServerError,
+                new ProblemDetails
                 {
-                    Status = StatusCodes.Status500InternalServerError,
+                    Status = (int)HttpStatusCode.InternalServerError,
                     Title = "Internal Server Error",
-                    Detail = _environment.IsDevelopment()
-                        ? exception.Message
-                        : "An unexpected error occurred while processing the request."
-                };
-                problem.Extensions["code"] = "INTERNAL_SERVER_ERROR";
-                break;
+                    Detail = "An unexpected error occurred while processing the request."
+                })
+        };
+
+        if (statusCode == HttpStatusCode.InternalServerError)
+        {
+            _logger.LogError(exception, "Unhandled exception occurred: {Message}", exception.Message);
+        }
+        else
+        {
+            _logger.LogWarning("Handled {StatusCode} ({Title}): {Message}", (int)statusCode, problemDetails.Title, exception.Message);
         }
 
-        context.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
-        context.Response.ContentType = "application/problem+json";
-        await context.Response.WriteAsJsonAsync(problem);
+        context.Response.StatusCode = (int)statusCode;
+        var json = JsonSerializer.Serialize(problemDetails);
+        await context.Response.WriteAsync(json);
     }
 }
+

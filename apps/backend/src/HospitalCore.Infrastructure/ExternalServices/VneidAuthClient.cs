@@ -1,202 +1,156 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Json;
-using System.Security.Claims;
-using HospitalCore.Application.Common.Exceptions;
+using System.Text;
+using System.Text.Json;
 using HospitalCore.Application.Common.Interfaces.External;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 
 namespace HospitalCore.Infrastructure.ExternalServices;
-
-public class VneidOptions
-{
-    public const string SectionName = "Vneid";
-
-    public string Issuer { get; set; } = "http://localhost:5001";
-    public string? InternalBaseUrl { get; set; }
-    public string ClientId { get; set; } = "neuroscan-client";
-    public string ClientSecret { get; set; } = "neuroscan-secret-key-123456";
-    public int JwksCacheDurationMinutes { get; set; } = 15;
-}
 
 public class VneidAuthClient : IVneidAuthClient
 {
     private readonly HttpClient _httpClient;
-    private readonly VneidOptions _options;
-    private readonly IMemoryCache _cache;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<VneidAuthClient> _logger;
 
-    public VneidAuthClient(
-        HttpClient httpClient,
-        IOptions<VneidOptions> options,
-        IMemoryCache cache,
-        ILogger<VneidAuthClient> logger)
+    public VneidAuthClient(HttpClient httpClient, IConfiguration configuration, ILogger<VneidAuthClient> logger)
     {
         _httpClient = httpClient;
-        _options = options.Value;
-        _cache = cache;
+        _configuration = configuration;
         _logger = logger;
     }
 
-    public async Task<VneidTokenResponse> ExchangeCodeAsync(
-        string code,
-        string redirectUri,
-        string codeVerifier,
-        CancellationToken ct = default)
+    public string BuildAuthorizationUrl(string state, string codeChallenge, string redirectUri)
     {
-        var formData = new Dictionary<string, string>
+        var issuer = (_configuration["Vneid:Issuer"] ?? "http://localhost:5001").TrimEnd('/');
+        var clientId = _configuration["Vneid:ClientId"] ?? "neuroscan-client";
+        var nonce = Guid.NewGuid().ToString("N");
+
+        var queryParams = new Dictionary<string, string>
+        {
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
+            ["response_type"] = "code",
+            ["scope"] = "openid profile cccd bhyt",
+            ["state"] = state,
+            ["nonce"] = nonce,
+            ["code_challenge"] = codeChallenge,
+            ["code_challenge_method"] = "S256"
+        };
+
+        var queryString = string.Join("&", queryParams.Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value)}"));
+        return $"{issuer}/oauth/authorize?{queryString}";
+    }
+
+    public async Task<VneidTokenResponse> ExchangeCodeAsync(string code, string redirectUri, string codeVerifier, CancellationToken ct = default)
+    {
+        var issuer = _configuration["Vneid:Issuer"] ?? "http://localhost:5001";
+        var clientId = _configuration["Vneid:ClientId"] ?? "neuroscan-client";
+        var clientSecret = _configuration["Vneid:ClientSecret"] ?? "neuroscan-secret-key-123456";
+
+        var tokenEndpoint = $"{issuer.TrimEnd('/')}/oauth/token";
+
+        var formParams = new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
+            ["client_id"] = clientId,
+            ["client_secret"] = clientSecret,
             ["redirect_uri"] = redirectUri,
-            ["client_id"] = _options.ClientId,
-            ["client_secret"] = _options.ClientSecret,
             ["code_verifier"] = codeVerifier
         };
 
-        var response = await _httpClient.PostAsync("/oauth/token", new FormUrlEncodedContent(formData), ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, tokenEndpoint)
+        {
+            Content = new FormUrlEncodedContent(formParams)
+        };
+
+        _logger.LogInformation("Calling VNeID token endpoint at {TokenEndpoint}", tokenEndpoint);
+        using var response = await _httpClient.SendAsync(request, ct);
+
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
-            _logger.LogWarning("VNeID token exchange failed with status {StatusCode}: {Body}", (int)response.StatusCode, body);
-            throw new PermissionDeniedException("VNeID authorization code exchange failed.", "OIDC_TOKEN_EXCHANGE_FAILED");
+            var errorBody = await response.Content.ReadAsStringAsync(ct);
+            _logger.LogError("VNeID token exchange failed with status {StatusCode}: {ErrorBody}", response.StatusCode, errorBody);
+            throw new HttpRequestException($"Failed to exchange authorization code with VNeID: {response.StatusCode} - {errorBody}");
         }
 
-        var tokenResponse = await response.Content.ReadFromJsonAsync<VneidTokenResponse>(cancellationToken: ct);
-        if (tokenResponse == null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken))
+        var result = await response.Content.ReadFromJsonAsync<VneidTokenResponse>(cancellationToken: ct);
+        if (result == null || string.IsNullOrWhiteSpace(result.AccessToken))
         {
-            throw new PermissionDeniedException("Empty token response received from VNeID.", "OIDC_TOKEN_EXCHANGE_FAILED");
+            throw new InvalidOperationException("VNeID token endpoint returned an empty or invalid payload.");
         }
 
-        return tokenResponse;
+        return result;
     }
 
-    public async Task<VneidClaimsDto> ValidateIdTokenAsync(
-        string idToken,
-        string expectedNonce,
-        CancellationToken ct = default)
+    public VneidClaimsDto ParseTokenClaims(string token)
     {
-        if (string.IsNullOrWhiteSpace(idToken))
-        {
-            throw new PermissionDeniedException("Missing VNeID ID token.", "INVALID_ID_TOKEN");
-        }
-
-        if (string.IsNullOrWhiteSpace(expectedNonce))
-        {
-            throw new PermissionDeniedException("Missing expected OIDC nonce.", "INVALID_OIDC_NONCE");
-        }
-
-        var jwks = await GetJwksAsync(forceRefresh: false, ct);
-        ClaimsPrincipal principal;
         try
         {
-            principal = ValidateWithJwks(idToken, jwks);
-        }
-        catch (SecurityTokenException ex) when (IsKeyResolutionOrSignatureFailure(ex))
-        {
-            _logger.LogInformation("Refreshing VNeID JWKS after initial ID token key/signature verification failure.");
-            jwks = await GetJwksAsync(forceRefresh: true, ct);
-            try
+            // JWT structure: header.payload.signature
+            var parts = token.Split('.');
+            if (parts.Length < 2)
             {
-                principal = ValidateWithJwks(idToken, jwks);
+                throw new ArgumentException("Invalid JWT token format.");
             }
-            catch (SecurityTokenException retryEx)
+
+            var payloadBase64 = parts[1];
+            // Fix base64url padding
+            payloadBase64 = payloadBase64.Replace('-', '+').Replace('_', '/');
+            switch (payloadBase64.Length % 4)
             {
-                _logger.LogWarning(retryEx, "VNeID ID token signature verification failed after JWKS refresh.");
-                throw new PermissionDeniedException("Invalid VNeID ID token signature.", "INVALID_ID_TOKEN");
+                case 2: payloadBase64 += "=="; break;
+                case 3: payloadBase64 += "="; break;
             }
+
+            var payloadBytes = Convert.FromBase64String(payloadBase64);
+            var jsonString = Encoding.UTF8.GetString(payloadBytes);
+
+            using var doc = JsonDocument.Parse(jsonString);
+            var root = doc.RootElement;
+
+            var cccd = root.TryGetProperty("cccd", out var cccdProp) ? cccdProp.GetString() ?? "" : "";
+            var name = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() ?? "" : "";
+            var cchn = root.TryGetProperty("cchn", out var cchnProp) ? cchnProp.GetString() : null;
+            var facilityId = root.TryGetProperty("facility_id", out var facProp) ? facProp.GetString() : null;
+            var maChucDanh = root.TryGetProperty("ma_chuc_danh", out var mcdProp) ? mcdProp.GetString() : null;
+            var tenChucDanh = root.TryGetProperty("ten_chuc_danh", out var tcdProp) ? tcdProp.GetString() : null;
+            var scopeOfPractice = root.TryGetProperty("scope_of_practice", out var scopeProp) ? scopeProp.GetString() : null;
+            var bhyt = root.TryGetProperty("bhyt_number", out var bhytProp) ? bhytProp.GetString() : null;
+            var birthdate = root.TryGetProperty("birthdate", out var birthProp) ? birthProp.GetString() : null;
+            var gender = root.TryGetProperty("gender", out var genProp) ? genProp.GetString() : null;
+
+            var roles = new List<string>();
+            if (root.TryGetProperty("roles", out var rolesProp) && rolesProp.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var el in rolesProp.EnumerateArray())
+                {
+                    var r = el.GetString();
+                    if (!string.IsNullOrEmpty(r)) roles.Add(r);
+                }
+            }
+
+            return new VneidClaimsDto
+            {
+                Cccd = cccd,
+                Name = name,
+                Cchn = cchn,
+                FacilityId = facilityId,
+                MaChucDanh = maChucDanh,
+                TenChucDanh = tenChucDanh,
+                ScopeOfPractice = scopeOfPractice,
+                Roles = roles,
+                BhytNumber = bhyt,
+                Birthdate = birthdate,
+                Gender = gender
+            };
         }
-        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+        catch (Exception ex)
         {
-            _logger.LogWarning(ex, "VNeID ID token validation failed.");
-            throw new PermissionDeniedException("Invalid or expired VNeID ID token.", "INVALID_ID_TOKEN");
+            _logger.LogError(ex, "Failed to parse JWT token claims");
+            throw new InvalidOperationException("Failed to decode token payload.", ex);
         }
-
-        var nonce = principal.FindFirst("nonce")?.Value;
-        if (!string.Equals(nonce, expectedNonce, StringComparison.Ordinal))
-        {
-            throw new PermissionDeniedException("VNeID ID token nonce mismatch.", "INVALID_OIDC_NONCE");
-        }
-
-        var tokenUse = principal.FindFirst("token_use")?.Value;
-        if (!string.Equals(tokenUse, "id_token", StringComparison.Ordinal))
-        {
-            throw new PermissionDeniedException("VNeID token_use claim must equal id_token.", "INVALID_ID_TOKEN");
-        }
-
-        var cccd = principal.FindFirst("cccd")?.Value ?? principal.FindFirst("sub")?.Value;
-        if (string.IsNullOrWhiteSpace(cccd))
-        {
-            throw new PermissionDeniedException("VNeID ID token missing citizen identifier.", "INVALID_ID_TOKEN");
-        }
-
-        var roles = principal.FindAll("roles")
-            .Select(c => c.Value)
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .ToArray();
-
-        return new VneidClaimsDto
-        {
-            Cccd = cccd.Trim(),
-            Name = principal.FindFirst("name")?.Value?.Trim() ?? "Unknown",
-            Cchn = principal.FindFirst("cchn")?.Value?.Trim(),
-            FacilityId = principal.FindFirst("facility_id")?.Value?.Trim(),
-            Roles = roles,
-            BhytNumber = principal.FindFirst("bhyt_number")?.Value?.Trim(),
-            Birthdate = principal.FindFirst("birthdate")?.Value?.Trim(),
-            Gender = principal.FindFirst("gender")?.Value?.Trim()
-        };
-    }
-
-    private ClaimsPrincipal ValidateWithJwks(string idToken, JsonWebKeySet jwks)
-    {
-        var handler = new JwtSecurityTokenHandler
-        {
-            MapInboundClaims = false
-        };
-
-        var validationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = _options.Issuer.TrimEnd('/'),
-            ValidateAudience = true,
-            ValidAudience = _options.ClientId,
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromMinutes(2),
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKeys = jwks.GetSigningKeys()
-        };
-
-        return handler.ValidateToken(idToken, validationParameters, out _);
-    }
-
-    private async Task<JsonWebKeySet> GetJwksAsync(bool forceRefresh, CancellationToken ct)
-    {
-        var cacheKey = $"vneid:jwks:{_options.Issuer.TrimEnd('/')}:{_options.ClientId}";
-        if (!forceRefresh && _cache.TryGetValue(cacheKey, out JsonWebKeySet? cached) && cached != null)
-        {
-            return cached;
-        }
-
-        var response = await _httpClient.GetAsync("/.well-known/jwks.json", ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new PermissionDeniedException("Unable to retrieve VNeID signing keys.", "OIDC_JWKS_UNAVAILABLE");
-        }
-
-        var jwksJson = await response.Content.ReadAsStringAsync(ct);
-        var jwks = JsonWebKeySet.Create(jwksJson);
-        var ttl = TimeSpan.FromMinutes(Math.Max(1, _options.JwksCacheDurationMinutes));
-        _cache.Set(cacheKey, jwks, ttl);
-        return jwks;
-    }
-
-    private static bool IsKeyResolutionOrSignatureFailure(SecurityTokenException ex)
-    {
-        return ex is SecurityTokenInvalidSignatureException
-            or SecurityTokenSignatureKeyNotFoundException
-            or SecurityTokenInvalidSigningKeyException;
     }
 }
+

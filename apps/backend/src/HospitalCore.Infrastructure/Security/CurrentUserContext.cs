@@ -13,23 +13,42 @@ public class CurrentUserContext : ICurrentUserContext
         _httpContextAccessor = httpContextAccessor;
     }
 
-    private ClaimsPrincipal? Principal => _httpContextAccessor.HttpContext?.User;
+    private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
-    public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true;
+    public Guid? UserId
+    {
+        get
+        {
+            var val = User?.FindFirstValue(ClaimTypes.NameIdentifier);
+            return Guid.TryParse(val, out var id) ? id : null;
+        }
+    }
 
-    public Guid? UserId => Guid.TryParse(Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+    public string? Cccd => User?.FindFirstValue("cccd");
 
-    public string? Cccd => Principal?.FindFirstValue("cccd");
+    public string? FullName => User?.FindFirstValue(ClaimTypes.Name);
 
-    public string? FullName => Principal?.FindFirstValue(ClaimTypes.Name);
+    public string? Role => User?.FindFirstValue(ClaimTypes.Role);
 
-    public string? Role => Principal?.FindFirstValue(ClaimTypes.Role);
+    public Guid? HospitalId
+    {
+        get
+        {
+            var val = User?.FindFirstValue("hospital_id");
+            return Guid.TryParse(val, out var id) ? id : null;
+        }
+    }
 
-    public Guid? HospitalId => Guid.TryParse(Principal?.FindFirstValue("hospital_id"), out var id) ? id : null;
+    public string? MaCskcb => User?.FindFirstValue("ma_cskcb");
 
-    public string? MaCskcb => Principal?.FindFirstValue("ma_cskcb");
+    public string? MaCchn => User?.FindFirstValue("ma_cchn");
 
-    public string? HospitalName => Principal?.FindFirstValue("hospital_name");
+    public string? MaChucDanh => User?.FindFirstValue("ma_chuc_danh");
 
-    public string? MaCchn => Principal?.FindFirstValue("ma_cchn");
+    public string? TenChucDanh => User?.FindFirstValue("ten_chuc_danh");
+
+    public string? PhamViHoatDong => User?.FindFirstValue("pham_vi_hoat_dong");
+
+    public bool IsAuthenticated => User?.Identity?.IsAuthenticated == true;
 }
+

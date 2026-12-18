@@ -1,162 +1,159 @@
-import axios, { AxiosError, type AxiosHeaders } from "axios";
+import axios from "axios";
 
-export type ApiErrorKind = "http" | "network" | "timeout" | "cancelled" | "unknown";
+export type ApiErrorKind =
+  | "http"
+  | "network"
+  | "timeout"
+  | "cancelled"
+  | "unknown";
 
 export interface ApiErrorOptions {
   kind: ApiErrorKind;
   status?: number;
-  retryable: boolean;
+  retryable?: boolean;
+  errors?: readonly string[];
   code?: string;
-  errors?: string[];
-  cause?: unknown;
-}
-
-export interface ApiErrorResponsePayload {
-  detail?: unknown;
-  title?: unknown;
-  message?: unknown;
-  code?: unknown;
-  errors?: unknown;
-  status?: unknown;
 }
 
 export class ApiError extends Error {
+  override name = "ApiError";
+
   readonly kind: ApiErrorKind;
-  readonly status?: number;
+  readonly status: number | undefined;
   readonly retryable: boolean;
-  readonly code?: string;
   readonly errors: string[];
-  override readonly cause?: unknown;
+  readonly code: string | undefined;
 
   constructor(message: string, options: ApiErrorOptions) {
     super(message);
-    this.name = "ApiError";
+
     this.kind = options.kind;
     this.status = options.status;
-    this.retryable = options.retryable;
+    this.retryable = options.retryable ?? false;
+    this.errors = [...(options.errors ?? [])];
     this.code = options.code;
-    this.errors = options.errors ?? [];
-    this.cause = options.cause;
   }
 }
 
-export function isApiError(error: unknown): error is ApiError {
-  return error instanceof ApiError;
-}
+function getHttpErrorMessage(status: number): string {
+  switch (status) {
+    case 400:
+      return "Invalid request.";
 
-function extractErrorsList(errors: unknown): string[] {
-  if (Array.isArray(errors)) {
-    return errors.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-  }
+    case 401:
+      return "Authentication is required.";
 
-  if (typeof errors === "object" && errors !== null) {
-    const collected: string[] = [];
-    for (const value of Object.values(errors as Record<string, unknown>)) {
-      if (Array.isArray(value)) {
-        for (const msg of value) {
-          if (typeof msg === "string" && msg.trim().length > 0) {
-            collected.push(msg);
-          }
-        }
-      } else if (typeof value === "string" && value.trim().length > 0) {
-        collected.push(value);
+    case 403:
+      return "You do not have permission to perform this action.";
+
+    case 404:
+      return "The requested resource was not found.";
+
+    case 409:
+      return "The request conflicts with the current resource state.";
+
+    case 422:
+      return "Please review the submitted information.";
+
+    case 429:
+      return "Too many requests. Please try again later.";
+
+    default:
+      if (status >= 500) {
+        return "A server error occurred. Please try again later.";
       }
-    }
-    return collected;
-  }
 
-  return [];
+      return "The request could not be completed.";
+  }
 }
 
-function resolvePayloadMessage(payload: ApiErrorResponsePayload | undefined, fallback: string): string {
-  if (!payload) {
-    return fallback;
-  }
+interface ApiErrorResponsePayload {
+  message?: unknown;
+  errors?: unknown;
+  code?: unknown;
+}
 
-  if (typeof payload.detail === "string" && payload.detail.trim().length > 0) {
-    return payload.detail.trim();
-  }
+function getResponseErrorDetails(status: number, data: unknown): {
+  message: string;
+  errors: string[];
+  code: string | undefined;
+} {
+  const payload = isApiErrorResponsePayload(data) ? data : undefined;
+  const errors = Array.isArray(payload?.errors)
+    ? payload.errors.filter(
+      (error): error is string => typeof error === "string" && error.trim().length > 0,
+    )
+    : [];
 
-  if (typeof payload.message === "string" && payload.message.trim().length > 0) {
-    return payload.message.trim();
-  }
+  const message = status >= 500 && errors.length > 0
+    ? errors.join(" ")
+    : typeof payload?.message === "string" && payload.message.trim()
+      ? payload.message
+      : getHttpErrorMessage(status);
 
-  if (typeof payload.title === "string" && payload.title.trim().length > 0) {
-    return payload.title.trim();
-  }
+  return {
+    message,
+    errors,
+    code: typeof payload?.code === "string" ? payload.code : undefined,
+  };
+}
 
-  return fallback;
+function isApiErrorResponsePayload(data: unknown): data is ApiErrorResponsePayload {
+  return typeof data === "object" && data !== null;
 }
 
 export function normalizeApiError(error: unknown): ApiError {
+  // Already normalized
   if (error instanceof ApiError) {
     return error;
   }
 
+  // Request cancellation
   if (axios.isCancel(error)) {
-    return new ApiError("Request cancelled", {
+    return new ApiError("Request cancelled.", {
       kind: "cancelled",
       retryable: false,
-      cause: error,
     });
   }
 
-  if (error instanceof AxiosError) {
+  // Axios errors
+  if (axios.isAxiosError(error)) {
+    // Request timeout
     if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
-      return new ApiError("Request timed out", {
+      return new ApiError("Request timed out.", {
         kind: "timeout",
         retryable: true,
-        code: error.code,
-        cause: error,
       });
     }
 
-    if (error.response) {
-      const status = error.response.status;
-      const payload =
-        typeof error.response.data === "object" && error.response.data !== null
-          ? (error.response.data as ApiErrorResponsePayload)
-          : undefined;
-      const errors = extractErrorsList(payload?.errors);
-      const code = typeof payload?.code === "string" ? payload.code : undefined;
-      const fallbackMessage = errors[0] || error.message || `HTTP ${status}`;
-      const message = resolvePayloadMessage(payload, fallbackMessage);
+    // Server returned an HTTP response
+    const status = error.response?.status;
 
-      return new ApiError(message, {
+    if (status !== undefined) {
+      const details = getResponseErrorDetails(status, error.response?.data);
+
+      return new ApiError(details.message, {
         kind: "http",
         status,
-        retryable: status === 429 || status >= 500,
-        code,
-        errors,
-        cause: error,
+        retryable: status >= 500,
+        errors: details.errors,
+        code: details.code,
       });
     }
 
-    if (error.request) {
-      return new ApiError("Network error while contacting server", {
-        kind: "network",
-        retryable: true,
-        code: error.code,
-        cause: error,
-      });
-    }
-  }
-
-  if (error instanceof Error) {
-    return new ApiError(error.message, {
-      kind: "unknown",
-      retryable: false,
-      cause: error,
+    // Request failed without an HTTP response
+    return new ApiError("Unable to connect to the server.", {
+      kind: "network",
+      retryable: true,
     });
   }
 
-  return new ApiError("Unexpected error", {
+  // Non-Axios unexpected errors
+  return new ApiError("An unexpected error occurred.", {
     kind: "unknown",
     retryable: false,
-    cause: error,
   });
 }
 
-export function applyLanguageHeader(headers: AxiosHeaders, language: string): void {
-  headers.set("Accept-Language", language);
-}
+/** Backward-compatible name for callers that prefer the adapter terminology. */
+export const toApiError = normalizeApiError;

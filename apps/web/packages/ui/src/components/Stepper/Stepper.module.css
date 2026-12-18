@@ -1,0 +1,14 @@
+.root { display: block; }
+.list { display: flex; gap: var(--ns-space-3); margin: 0; padding: 0; list-style: none; }
+.vertical .list { flex-direction: column; }
+.step { flex: 1; min-inline-size: 0; }
+.step button { display: flex; align-items: flex-start; gap: var(--ns-space-2); inline-size: 100%; min-block-size: var(--ns-touch-target-min); padding: var(--ns-space-2); color: var(--ns-color-text-muted); text-align: start; background: transparent; border: 0; cursor: pointer; }
+.step button:focus-visible { outline: 2px solid var(--ns-color-focus-ring); outline-offset: 2px; }
+.step.current button, .step.completed button { color: var(--ns-color-text); }
+.marker { display: inline-grid; place-items: center; flex: 0 0 auto; inline-size: 1.75rem; block-size: 1.75rem; color: var(--ns-color-text-muted); border: 1px solid var(--ns-color-border-strong); border-radius: var(--ns-radius-full); }
+.current .marker, .completed .marker { color: var(--ns-color-on-primary); background: var(--ns-color-primary); border-color: var(--ns-color-primary); }
+.label, .status, .description { display: block; }
+.label { font-weight: var(--ns-font-weight-semibold); }
+.status { color: var(--ns-color-primary); font-size: var(--ns-font-size-xs); }
+.description { color: var(--ns-color-text-muted); font-size: var(--ns-font-size-sm); }
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

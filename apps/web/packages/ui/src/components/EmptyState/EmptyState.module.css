@@ -1,0 +1,27 @@
+.root {
+  display: grid;
+  justify-items: center;
+  gap: var(--ns-space-3);
+  padding: var(--ns-space-8) var(--ns-space-4);
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  color: var(--ns-color-text-muted);
+  font-size: var(--ns-font-size-2xl);
+}
+
+.title {
+  font-size: var(--ns-font-size-xl);
+}
+
+.description {
+  max-inline-size: 40rem;
+  color: var(--ns-color-text-muted);
+}
+
+.action {
+  margin-block-start: var(--ns-space-2);
+}

@@ -15,13 +15,14 @@
   "scripts": {
     "dev": "npm run dev -w portal",
     "build:portal": "npm run build -w portal",
-    "lint": "npm run lint -w @neuroscan/api-client && npm run lint -w @neuroscan/i18n && npm run lint -w @neuroscan/ui && npm run lint -w portal",
-    "typecheck": "npm run typecheck -w @neuroscan/api-client && npm run typecheck -w @neuroscan/i18n && npm run typecheck -w @neuroscan/ui && npm run typecheck -w portal",
+    "lint": "npm run lint -w @neuroscan/api-client && npm run lint -w @neuroscan/i18n && npm run lint -w @neuroscan/ui && npm run lint -w @neuroscan/co-browse && npm run lint -w portal",
+    "typecheck": "npm run typecheck -w @neuroscan/api-client && npm run typecheck -w @neuroscan/i18n && npm run typecheck -w @neuroscan/ui && npm run typecheck -w @neuroscan/co-browse && npm run typecheck -w portal",
     "build": "npm run build:portal",
-    "test": "npm run test -w @neuroscan/api-client && npm run test -w @neuroscan/i18n && npm run test -w @neuroscan/ui && npm run test -w portal",
+    "test": "npm run test -w @neuroscan/api-client && npm run test -w @neuroscan/i18n && npm run test -w @neuroscan/ui && npm run test -w @neuroscan/co-browse && npm run test -w portal",
     "test:api": "npm run test -w @neuroscan/api-client"
   },
   "dependencies": {
     "lucide-react": "^1.57.0"
   }
 }
+

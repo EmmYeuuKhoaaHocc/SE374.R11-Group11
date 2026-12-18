@@ -9,6 +9,8 @@ export default defineConfig([
   globalIgnores([
     "node_modules/**",
     "dist/**",
+    "storybook-static/**",
+    "apps/portal/public/mockServiceWorker.js",
   ]),
   {
     files: ["**/*.{ts,tsx}"],
@@ -25,7 +27,16 @@ export default defineConfig([
   {
     files: ["**/app/router/create-router.tsx"],
     rules: {
+      // Router modules intentionally export route configuration and local boundary components.
       "react-refresh/only-export-components": "off",
     },
   },
+  {
+    files: ["**/*.stories.{ts,tsx}"],
+    rules: {
+      // Storybook render callbacks are invoked as React component functions by Storybook.
+      "react-hooks/rules-of-hooks": "off",
+    },
+  },
 ]);
+

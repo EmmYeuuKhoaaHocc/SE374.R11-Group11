@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using HospitalCore.Application.Common.Exceptions;
 using HospitalCore.Application.Common.Mediator;
+using HospitalCore.Domain.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace HospitalCore.Application.Common.Behaviors;
@@ -33,6 +35,17 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
                 correlationId, requestName, stopwatch.ElapsedMilliseconds);
             return response;
         }
+        catch (Exception ex) when (ex is PermissionDeniedException
+                                     or HospitalNotActiveException
+                                     or ApplicationValidationException
+                                     or DomainValidationException
+                                     or NotFoundException)
+        {
+            stopwatch.Stop();
+            _logger.LogWarning("[{CorrelationId}] Request {RequestName} rejected in {ElapsedMs}ms: {Message}",
+                correlationId, requestName, stopwatch.ElapsedMilliseconds, ex.Message);
+            throw;
+        }
         catch (Exception ex)
         {
             stopwatch.Stop();
@@ -42,3 +55,4 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
         }
     }
 }
+

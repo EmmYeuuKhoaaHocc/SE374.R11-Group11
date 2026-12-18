@@ -8,6 +8,7 @@ export interface I18nUiLocalizationProviderProps {
   children: ReactNode;
 }
 
+/** Automatically keeps shared UI defaults in sync with the active app locale. */
 export function I18nUiLocalizationProvider({ children }: I18nUiLocalizationProviderProps) {
   const { language, t } = useLocale();
   const config = useMemo(
@@ -17,3 +18,4 @@ export function I18nUiLocalizationProvider({ children }: I18nUiLocalizationProvi
 
   return <UiLocalizationProvider config={config}>{children}</UiLocalizationProvider>;
 }
+

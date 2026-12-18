@@ -8,6 +8,7 @@ export interface LanguageSwitcherProps {
   className?: string;
 }
 
+/** Native-first locale control for app shells and other global navigation. */
 export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
   const { t } = useTranslation();
   const { language, changeLanguage } = useLocale();

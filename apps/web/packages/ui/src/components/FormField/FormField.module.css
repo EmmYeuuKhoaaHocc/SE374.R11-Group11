@@ -1,0 +1,31 @@
+.root {
+  display: grid;
+  gap: var(--ns-space-2);
+}
+
+.label {
+  color: var(--ns-color-text);
+  font-weight: var(--ns-font-weight-medium);
+}
+
+.required {
+  color: var(--ns-color-danger);
+}
+
+.control {
+  min-inline-size: 0;
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--ns-font-size-sm);
+}
+
+.hint {
+  color: var(--ns-color-text-muted);
+}
+
+.error {
+  color: var(--ns-color-danger);
+}

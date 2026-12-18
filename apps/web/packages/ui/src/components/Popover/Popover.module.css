@@ -1,0 +1,4 @@
+.root { position: relative; display: inline-block; }
+.content { position: absolute; z-index: var(--ns-z-dropdown); inset-block-start: calc(100% + var(--ns-space-2)); inset-inline-start: 0; min-inline-size: 14rem; max-inline-size: min(28rem, calc(100vw - var(--ns-space-6))); padding: var(--ns-space-4); color: var(--ns-color-text); background: var(--ns-color-surface); border: 1px solid var(--ns-color-border); border-radius: var(--ns-radius-lg); box-shadow: var(--ns-shadow-md); animation: ed-popover-in var(--ns-duration-fast) var(--ns-ease-standard); }
+@keyframes ed-popover-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .content { animation: none; } }

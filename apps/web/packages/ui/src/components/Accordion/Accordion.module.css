@@ -1,0 +1,8 @@
+.root { display: grid; border-block-start: 1px solid var(--ns-color-divider); }
+.item { border-block-end: 1px solid var(--ns-color-divider); }
+.heading { margin: 0; }
+.trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--ns-space-3); inline-size: 100%; min-block-size: var(--ns-touch-target-min); padding: var(--ns-space-3) 0; color: var(--ns-color-text); font: inherit; font-weight: var(--ns-font-weight-semibold); text-align: start; background: transparent; border: 0; cursor: pointer; }
+.trigger:focus-visible { outline: 2px solid var(--ns-color-focus-ring); outline-offset: 2px; }
+.trigger:disabled { color: var(--ns-color-disabled-text); cursor: not-allowed; }
+.icon { color: var(--ns-color-primary); font-size: var(--ns-font-size-xl); line-height: 1; }
+.content { padding: 0 0 var(--ns-space-4); color: var(--ns-color-text-muted); }

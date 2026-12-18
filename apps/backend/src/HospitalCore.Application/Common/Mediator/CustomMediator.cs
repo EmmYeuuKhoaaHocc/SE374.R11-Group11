@@ -27,12 +27,14 @@ public class CustomMediator : IMediator
         var behaviorType = typeof(IPipelineBehavior<,>).MakeGenericType(requestType, typeof(TResponse));
         var behaviors = _serviceProvider.GetServices(behaviorType).Cast<dynamic>().ToList();
 
+        // Innermost execution is calling the actual handler
         RequestHandlerDelegate<TResponse> executionDelegate = () =>
         {
             var method = handlerType.GetMethod("Handle")!;
             return (Task<TResponse>)method.Invoke(handler, new object[] { request, cancellationToken })!;
         };
 
+        // Wrap behaviors in reverse order so the first registered behavior runs first
         for (int i = behaviors.Count - 1; i >= 0; i--)
         {
             var behavior = behaviors[i];
@@ -43,3 +45,4 @@ public class CustomMediator : IMediator
         return await executionDelegate();
     }
 }
+

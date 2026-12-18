@@ -2,6 +2,7 @@ import { forwardRef, useId, type ComponentPropsWithRef, type ReactNode } from "r
 
 import styles from "./Card.module.css";
 
+/** Props for a presentational content card. */
 export interface CardProps extends Omit<ComponentPropsWithRef<"article">, "children" | "title"> {
   heading?: ReactNode;
   description?: ReactNode;
@@ -10,6 +11,12 @@ export interface CardProps extends Omit<ComponentPropsWithRef<"article">, "child
   children: ReactNode;
 }
 
+/**
+ * A presentational surface with optional heading, description, header, and footer slots.
+ *
+ * @example
+ * <Card heading="Profile"><ProfileSummary /></Card>
+ */
 export const Card = forwardRef<HTMLElement, CardProps>(function Card({
   "aria-labelledby": ariaLabelledby,
   children,

@@ -5,11 +5,19 @@ import styles from "./Spinner.module.css";
 
 export type SpinnerSize = "sm" | "md" | "lg";
 
+/** Props for the accessible loading indicator. */
 export interface SpinnerProps extends ComponentPropsWithRef<"span"> {
   size?: SpinnerSize;
+  /** Accessible status text; defaults to `Loading`. */
   label?: string;
 }
 
+/**
+ * A presentational loading indicator with status semantics.
+ *
+ * @example
+ * <Spinner label="Loading results" />
+ */
 export const Spinner = forwardRef<HTMLSpanElement, SpinnerProps>(function Spinner(
   { className, label, size = "md", ...props },
   ref,
