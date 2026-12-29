@@ -63,3 +63,7 @@ apps/worker/val_calibration.zip
 apps/worker/temp/*.nii.gz
 !apps/worker/temp/.gitkeep
 
+slides_ref/
+experiments/
+report/*
+!report/main.pdf
