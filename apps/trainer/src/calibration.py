@@ -14,6 +14,9 @@ from .model import enable_mc_dropout
 logger = logging.getLogger("neuroscan.trainer.calibration")
 
 PERCENTILES_LEVELS = np.linspace(0.01, 0.99, 99)
+_IDX_025 = int(np.argmin(np.abs(PERCENTILES_LEVELS - 0.025)))
+_IDX_500 = int(np.argmin(np.abs(PERCENTILES_LEVELS - 0.500)))
+_IDX_975 = int(np.argmin(np.abs(PERCENTILES_LEVELS - 0.975)))
 MODALITY_CONFIG = {
     "WT": (0.25, 1.0),
     "TC": (0.25, 0.8),
@@ -122,13 +125,14 @@ def compute_single_case_mc_cdfs_streaming(
 
 
 def compute_conformal_scores(cdfs_vols: np.ndarray, gt_vols: np.ndarray, modality: str) -> np.ndarray:
+    """Compute modality-normalized conformal residuals matching calibration_brats_3dunet.ipynb."""
     rel_factor, abs_floor = MODALITY_CONFIG.get(modality, (0.25, 0.8))
     scores = []
     for cdf_vol, gt_vol in zip(cdfs_vols, gt_vols):
         mono = np.maximum.accumulate(cdf_vol)
-        v_low = mono[2]
-        v_med = mono[49]
-        v_high = mono[96]
+        v_low = mono[_IDX_025]
+        v_med = mono[_IDX_500]
+        v_high = mono[_IDX_975]
         raw_half = max((v_high - v_low) / 2.0, 0.0)
         baseline_half = max(raw_half, rel_factor * v_med + abs_floor)
         scores.append(abs(gt_vol - v_med) / baseline_half)
@@ -136,15 +140,17 @@ def compute_conformal_scores(cdfs_vols: np.ndarray, gt_vols: np.ndarray, modalit
 
 
 def fit_conformal_scale(scores_train: np.ndarray, target_coverage: float = 0.95) -> float:
+    """Fit conformal scale factor using calibration_brats_3dunet.ipynb bounds & quantile cap."""
     n = len(scores_train)
     if n == 0:
-        return 1.25
+        return 1.05
     q_val = min(1.0, float(np.ceil((n + 1) * target_coverage) / n))
-    scale = float(np.quantile(scores_train, min(q_val, 0.999)))
+    scale = float(np.quantile(scores_train, min(q_val, 0.95)))
     return float(np.clip(scale, 1.05, 3.50))
 
 
 def evaluate_conformal_coverage(cdfs_vols: np.ndarray, gt_vols: np.ndarray, scale_factor: float, modality: str) -> float:
+    """Evaluate empirical 95% CI coverage on volumetric CDFs."""
     n = len(gt_vols)
     if n == 0:
         return 1.0
@@ -152,9 +158,9 @@ def evaluate_conformal_coverage(cdfs_vols: np.ndarray, gt_vols: np.ndarray, scal
     covered = 0
     for cdf_vol, gt_vol in zip(cdfs_vols, gt_vols):
         mono = np.maximum.accumulate(cdf_vol)
-        v_low = mono[2]
-        v_med = mono[49]
-        v_high = mono[96]
+        v_low = mono[_IDX_025]
+        v_med = mono[_IDX_500]
+        v_high = mono[_IDX_975]
         raw_half = max((v_high - v_low) / 2.0, 0.0)
         baseline_half = max(raw_half, rel_factor * v_med + abs_floor)
         lo = max(0.0, v_med - scale_factor * baseline_half)
@@ -197,6 +203,7 @@ def run_full_calibration_on_golden_val(
 
     factors: Dict[str, float] = {}
     coverage_summary: Dict[str, Dict[str, float]] = {}
+    folds_details: Dict[str, List[Dict[str, Any]]] = {"WT": [], "TC": [], "ET": []}
 
     n_splits = min(3, max(2, len(val_metas)))
     for mod in ("WT", "TC", "ET"):
@@ -210,12 +217,28 @@ def run_full_calibration_on_golden_val(
         cv_covs = []
         if len(val_metas) >= 3:
             kf = KFold(n_splits=n_splits, shuffle=True, random_state=settings.SEED)
-            for tr_idx, te_idx in kf.split(cdfs_arr):
+            for fold_idx, (tr_idx, te_idx) in enumerate(kf.split(cdfs_arr), start=1):
                 sc_tr = compute_conformal_scores(cdfs_arr[tr_idx], gts_arr[tr_idx], mod)
                 a_cv = fit_conformal_scale(sc_tr, target_coverage=0.95)
-                cv_covs.append(evaluate_conformal_coverage(cdfs_arr[te_idx], gts_arr[te_idx], a_cv, mod))
+                cov_cv = evaluate_conformal_coverage(cdfs_arr[te_idx], gts_arr[te_idx], a_cv, mod)
+                cv_covs.append(cov_cv)
+                folds_details[mod].append({
+                    "fold": fold_idx,
+                    "train_cases": int(len(tr_idx)),
+                    "val_cases": int(len(te_idx)),
+                    "slope": round(float(a_cv), 4),
+                    "coverage_95": round(float(cov_cv), 4),
+                })
         else:
-            cv_covs.append(evaluate_conformal_coverage(cdfs_arr, gts_arr, a_full, mod))
+            cov_single = evaluate_conformal_coverage(cdfs_arr, gts_arr, a_full, mod)
+            cv_covs.append(cov_single)
+            folds_details[mod].append({
+                "fold": 1,
+                "train_cases": int(len(val_metas)),
+                "val_cases": int(len(val_metas)),
+                "slope": round(float(a_full), 4),
+                "coverage_95": round(float(cov_single), 4),
+            })
 
         coverage_summary[mod] = {
             "cv_mean_coverage_95": round(float(np.mean(cv_covs)), 4),
@@ -227,7 +250,12 @@ def run_full_calibration_on_golden_val(
         "num_calibration_cases": len(val_metas),
         "calibration_factors": factors,
         "validation_details": {
+            "dataset": dataset_label,
+            "total_cases": int(len(val_metas)),
+            "mc_dropout_passes": int(settings.MC_DROPOUT_PASSES),
+            "method": "Conformal Volumetric Quantile Scaling (3-Fold CV, calibration_brats_3dunet parity)",
             "coverage_summary": coverage_summary,
+            "folds": folds_details,
         },
     }
     save_json_path.parent.mkdir(parents=True, exist_ok=True)

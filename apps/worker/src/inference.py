@@ -208,7 +208,8 @@ class InferenceEngine:
         self,
         prob_arr: Union[torch.Tensor, np.ndarray],
         voxel_vol_cm3: float,
-        a_scale: float = 1.0
+        a_scale: float = 1.0,
+        modality: str = "WT",
     ) -> Tuple[List[float], Tuple[float, float], np.ndarray, np.ndarray, np.ndarray]:
         if isinstance(prob_arr, np.ndarray):
             t_prob = torch.from_numpy(prob_arr).to(self.device)
@@ -250,16 +251,23 @@ class InferenceEngine:
                 m95_valid_t[start:end] = q_chunk[94] >= th_high
                 del chunk, q_chunk
 
-        vol_cdf = vol_cdf_accum.cpu().numpy() * voxel_vol_cm3
+        vol_cdf = np.maximum.accumulate(vol_cdf_accum.cpu().numpy() * voxel_vol_cm3)
         vol_cdf_rounded = [round(float(v), 2) for v in vol_cdf]
 
-        v_med = vol_cdf[49]
-        v_low_raw = vol_cdf[2]
-        v_high_raw = vol_cdf[96]
+        p_levels = calibration_manager.PERCENTILES_LEVELS
+        idx_025 = int(np.argmin(np.abs(p_levels - 0.025)))
+        idx_500 = int(np.argmin(np.abs(p_levels - 0.500)))
+        idx_975 = int(np.argmin(np.abs(p_levels - 0.975)))
+        rel_factor, abs_floor = calibration_manager.MODALITY_CONFIG.get(modality, (0.25, 0.8))
 
-        raw_half_width = max((v_high_raw - v_low_raw) / 2.0, 0.05 * v_med + 0.2)
-        ci_low = max(0.0, round(float(v_med - a_scale * raw_half_width), 2))
-        ci_high = round(float(v_med + a_scale * raw_half_width), 2)
+        v_med = vol_cdf[idx_500]
+        v_low_raw = vol_cdf[idx_025]
+        v_high_raw = vol_cdf[idx_975]
+
+        raw_half_width = max((v_high_raw - v_low_raw) / 2.0, 0.0)
+        baseline_half_width = max(raw_half_width, rel_factor * v_med + abs_floor)
+        ci_low = max(0.0, round(float(v_med - a_scale * baseline_half_width), 2))
+        ci_high = round(float(v_med + a_scale * baseline_half_width), 2)
 
         m05_valid = m05_valid_t.cpu().numpy()
         m50_valid = m50_valid_t.cpu().numpy()
@@ -400,9 +408,9 @@ class InferenceEngine:
         a_tc = float(factors.get("a_tc", 2.867))
         a_et = float(factors.get("a_et", 2.6526))
 
-        wt_cdf, wt_ci, wt_05, wt_50, wt_95 = self.compute_calibrated_quantiles(mc_probs.pop("WT"), voxel_vol_cm3, a_wt)
-        tc_cdf, tc_ci, tc_05, tc_50, tc_95 = self.compute_calibrated_quantiles(mc_probs.pop("TC"), voxel_vol_cm3, a_tc)
-        et_cdf, et_ci, et_05, et_50, et_95 = self.compute_calibrated_quantiles(mc_probs.pop("ET"), voxel_vol_cm3, a_et)
+        wt_cdf, wt_ci, wt_05, wt_50, wt_95 = self.compute_calibrated_quantiles(mc_probs.pop("WT"), voxel_vol_cm3, a_wt, modality="WT")
+        tc_cdf, tc_ci, tc_05, tc_50, tc_95 = self.compute_calibrated_quantiles(mc_probs.pop("TC"), voxel_vol_cm3, a_tc, modality="TC")
+        et_cdf, et_ci, et_05, et_50, et_95 = self.compute_calibrated_quantiles(mc_probs.pop("ET"), voxel_vol_cm3, a_et, modality="ET")
 
         def create_multilabel_mask(wt_m: np.ndarray, tc_m: np.ndarray, et_m: np.ndarray) -> np.ndarray:
             m = np.zeros((d, h, w), dtype=np.uint8)
